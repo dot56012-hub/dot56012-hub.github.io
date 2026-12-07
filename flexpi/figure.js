@@ -1,0 +1,408 @@
+/* FlexPi architecture figure: the drawing and its built-in settings.
+   Configs (presets) and extra settings live in configs/, one file per contribution; configs/index.js lists them.
+   Adding a config or a setting never needs a change here. See README.md. */
+(function () {
+'use strict';
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SETTINGS = [], SBY = {}, CONFIGS = [], PROBLEMS = [];
+const STUDY = {tasks: [], episodes: 0, evals: {}, refs: [], about: ''};
+let FILE = 'figure.js', BUILTIN = true;
+const problem = m => { PROBLEMS.push(m); console.warn('[FlexFig] ' + m); };
+
+/* Blocks of the figure. A setting option or a config can mark any of them (badge + detail rows). */
+const BLOCKS = ['ctx','in_v','in_t','in_a','vae','inproj','tok_v','tok_t','tok_a','outer','joint','exp_v','exp_a','out_v','out_t','out_a'];
+const ANCHOR = {ctx:[928,18],in_v:[212,104],in_t:[200,250],in_a:[186,396],vae:[328,106],inproj:[328,404],tok_v:[474,98],tok_t:[474,238],
+  tok_a:[474,398],outer:[930,108],joint:[812,482],exp_v:[764,500],exp_a:[930,500],out_v:[1104,120],out_t:[1104,266],out_a:[1104,404]};
+
+function checkMarks(m, where) {
+  if (m == null) return;
+  if (typeof m !== 'object') return problem(`${where}: marks must be an object keyed by block id`);
+  for (const [b, x] of Object.entries(m)) {
+    if (!BLOCKS.includes(b)) problem(`${where}: unknown block "${b}" in marks (blocks: ${BLOCKS.join(', ')})`);
+    else if (x && x.tag && String(x.tag).length > 18) problem(`${where}: badge "${x.tag}" on ${b} is long; keep tags under 18 characters`);
+  }
+}
+
+/* ── Public API, used by the files in configs/ ─────────────────────────── */
+function setting(d) {
+  const w = FILE;
+  if (!d || typeof d.key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(d.key)) return problem(`${w}: a setting needs a key made of letters, digits and _`);
+  if (SBY[d.key]) return problem(`${w}: setting "${d.key}" is already defined`);
+  if (!Array.isArray(d.options) || d.options.length < 2) return problem(`${w}: setting "${d.key}" needs at least two options`);
+  const s = Object.assign({label: d.key, group: 'More settings', preset: true}, d, {builtin: BUILTIN, file: w});
+  if (!('default' in s)) s.default = s.options[0].value;
+  if (!s.options.some(o => o.value === s.default)) problem(`${w}: setting "${d.key}": default is not one of its option values`);
+  for (const o of s.options) checkMarks(o.marks, `${w}: setting "${d.key}", option "${o.label}"`);
+  SETTINGS.push(s); SBY[s.key] = s;
+}
+function config(c) { CONFIGS.push(Object.assign({}, c, {file: FILE})); }
+function study(m) { Object.assign(STUDY, m); }
+function load(files) {
+  FILE = 'configs/index.js';
+  window.addEventListener('error', e => { if (e.filename && /\/configs\//.test(e.filename)) problem(`${e.filename.replace(/^.*\/(configs\/)/, '$1')} line ${e.lineno}: ${e.message}`); });
+  let i = 0;
+  const next = () => {
+    if (i >= files.length) { FILE = '(after loading)'; start(); return; }
+    const f = 'configs/' + String(files[i++]).replace(/\.js$/, '') + '.js';
+    FILE = f;
+    const el = document.createElement('script');
+    el.src = f; el.onload = next; el.onerror = () => { problem(`could not load ${f}`); next(); };
+    document.head.appendChild(el);
+  };
+  next();
+}
+window.FlexFig = {setting, config, study, load, BLOCKS};
+
+/* ── Built-in settings: these change the drawing below ─────────────────── */
+const TOUCH_OFF = s => !s.touch;
+setting({key:'touch', group:'Touch stream', label:'Touch input', default:true,
+  options:[{value:true,label:'on'},{value:false,label:'off'}]});
+setting({key:'enc', group:'Touch stream', label:'Touch encoding', default:'per_sensor', disabledWhen:TOUCH_OFF,
+  options:[{value:'composite',label:'tiled 2×5, 128² per pad'},{value:'per_sensor',label:'each pad alone, 64²'}]});
+setting({key:'rope', group:'Touch stream', label:'Touch position', default:'pair', disabledWhen:TOUCH_OFF,
+  options:[{value:'shared',label:'camera RoPE cells'},{value:'pair',label:'own grid, time-only with vision'}]});
+setting({key:'emb', group:'Touch stream', label:'Touch embeddings', default:true, disabledWhen:TOUCH_OFF,
+  options:[{value:false,label:'none'},{value:true,label:'modality + cell'}]});
+setting({key:'vra', group:'Touch stream', label:'Vision reads touch', default:true, disabledWhen:TOUCH_OFF,
+  options:[{value:true,label:'yes'},{value:false,label:'no (VideoClean)'}]});
+setting({key:'adapt', group:'Training and inference', label:'Video expert', default:'full',
+  options:[{value:'shared',label:'LoRA r64, shared'},{value:'split',label:'LoRA r64 per stream',disabledWhen:TOUCH_OFF,fallback:'shared'},{value:'full',label:'full fine-tune'}]});
+setting({key:'mode', group:'Training and inference', label:'Regime', default:'train', preset:false,
+  options:[{value:'train',label:'training'},{value:'deploy',label:'deploy'}]});
+setting({key:'jv', group:'Training and inference', label:'j_v (action reads future vision)', default:true, preset:false, disabledWhen:s => s.mode === 'deploy',
+  options:[{value:true,label:'1'},{value:false,label:'0'}]});
+setting({key:'jp', group:'Training and inference', label:'j_p (action reads future touch)', default:true, preset:false, disabledWhen:s => s.mode === 'deploy' || !s.touch,
+  options:[{value:true,label:'1'},{value:false,label:'0'}]});
+BUILTIN = false;
+
+/* ── State, presets, matching ──────────────────────────────────────────── */
+const st = {sel:'joint', band:'joint'};
+const off = (s, S) => !!(s.disabledWhen && s.disabledWhen(S));
+const opt = (s, v) => s.options.find(o => o.value === v);
+const defaults = () => Object.fromEntries(SETTINGS.map(s => [s.key, s.default]));
+const presetState = c => { const P = defaults(); for (const s of SETTINGS) if (s.preset && s.key in c.settings) P[s.key] = c.settings[s.key]; return P; };
+const byId = id => CONFIGS.find(c => c.id === id);
+function match() {
+  for (const c of CONFIGS) {
+    const P = Object.assign({}, st, presetState(c));
+    for (const s of SETTINGS) if (!s.preset) P[s.key] = st[s.key];
+    if (SETTINGS.every(s => !s.preset || (off(s, P) && off(s, st)) || P[s.key] === st[s.key])) return c;
+  }
+  return null;
+}
+function normalize() {
+  for (let pass = 0; pass < 3; pass++) for (const s of SETTINGS) {
+    if (off(s, st)) continue;
+    const o = opt(s, st[s.key]);
+    if (o && !(o.disabledWhen && o.disabledWhen(st))) continue;
+    const ok = s.options.filter(x => !(x.disabledWhen && x.disabledWhen(st)));
+    st[s.key] = o && 'fallback' in o ? o.fallback : (ok.find(x => x.value === s.default) || ok[0] || s.options[0]).value;
+  }
+}
+function loadPreset(c) {
+  const P = presetState(c), N = Object.assign({}, st, P);
+  for (const s of SETTINGS) if (s.preset && (s.key in c.settings || !off(s, N))) st[s.key] = P[s.key];
+  normalize();
+}
+const cur = () => { const m = match(); return Object.assign({}, st, {id: m ? m.id : 'custom', tpf: st.enc === 'composite' ? 160 : 40}); };
+
+/* Marks from the active setting options and from the matched config. */
+function marks() {
+  const out = {};
+  const add = (m, src) => { if (!m) return; for (const [b, x] of Object.entries(m)) if (ANCHOR[b] && x) (out[b] = out[b] || []).push(Object.assign({src}, x)); };
+  for (const s of SETTINGS) { if (off(s, st)) continue; const o = opt(s, st[s.key]); if (o) add(o.marks, [s.label, o.label]); }
+  const c = match(); if (c) add(c.marks, null);
+  return out;
+}
+
+/* ── Text helpers ──────────────────────────────────────────────────────── */
+const ads = v => v.adapt === 'full' ? 'fully fine-tuned' : v.adapt === 'split' ? 'LoRA r64 per stream' : v.touch ? 'shared LoRA r64' : 'LoRA r64';
+const adl = v => v.adapt === 'full' ? 'No LoRA: every weight of the video expert trains' + (v.touch ? '; vision and touch share all of them.' : '.')
+  : v.adapt === 'split' ? 'Vision tokens: LoRA r64 on attention. Touch tokens: their own LoRA r64 on attention and FFN (RoutedLoRALinear).'
+  : 'LoRA r64 (α 64) on attention; base weights frozen' + (v.touch ? '; touch tokens use the vision adapter.' : '.');
+
+/* ── Block details: one entry per clickable block ──────────────────────── */
+const DET = {
+  ctx: v => ({t:'Instruction and proprio', s:'x', rows:[['Text','per-episode task instruction → umT5 embeddings (4096-d), cached offline'],['Proprio','qpos_t (54-D) → MLP → one token appended to the text context'],['Read by','cross-attention in every block of both experts'],['Dropout','proprio_dropout 0: the token is never blanked']]}),
+  in_v: v => ({t:'Cameras', s:'v', rows:[['Views','stereo-left head camera and both wrist cameras (also given to GR00T)'],['Sizes','480×640 → head 256×320, wrists 128×160'],['Composite','T-shape 384×320 (tshape_384x320)'],['Window','33 frames at 20 Hz; video keeps every 4th, so 9 frames over 1.6 s']]}),
+  in_t: v => !v.touch ? {t:'Touch input', s:'t', p:'Touch is off: no touch tokens and no touch loss (p_present_pointmap = 0).'} :
+    {t:'Fingertip touch', s:'t', rows:[['Sensors','10 Sharpa elastomer pads, 5 per hand'],['Raw','240×240 tacmap per pad, 20 Hz'],
+      ...(v.enc === 'composite' ? [['Resize','128×128 per pad'],['Encode','tiled 2×5 (row 1 left hand, row 2 right; thumb → little) into one 256×640 image, one VAE pass']]
+        : [['Resize','64×64 per pad (as good as 128 in the linear probe)'],['Encode','each pad through the VAE on its own'],['Order','L little … L thumb, R thumb … R little: hands mirrored, thumbs meet in the middle']]),
+      ['Contact','about 10% of frames; one contact covers about 28% of a pad'],['Presence','always present in training (p_present_pointmap 1.0)']]},
+  in_a: v => ({t:'Action chunk', s:'a', rows:[['Length','32 steps (1.6 s at 20 Hz)'],['Values','54 active joints of 58 (two iiwa7 arms, two Sharpa hands), as deltas from qpos_t'],['Training','noised by flow matching, shift 1'],['Deploy','starts from noise']]}),
+  vae: v => ({t:'Wan2.2 VAE', s:'x', rows:[['Weights','frozen'],['Compression','4× in time, 16× in space, 48 channels'],['Video','9 frames → 3 latent frames: now, +0.8 s, +1.6 s'],
+    ...(v.touch ? [['Touch','the same VAE encodes the touch images, with the same 3 latent frames'],['Check','round trip keeps 99.5% of contact pixels with 0 false pixels; a linear probe reads contact area at R² .90']] : [])]}),
+  inproj: v => ({t:'Action input projection', s:'a', rows:[['Map','linear, 54 → 1024 per action step'],['Flow time','enters every block through adaLN modulation']]}),
+  tok_v: v => ({t:'Vision tokens', s:'v', rows:[['Patchify','1×2×2 → 12×10 = 120 per latent frame (head 8×10, each wrist 4×5)'],['Now','first latent, kept clean: the anchor every stream can read'],['Future','2 latents, noised (shift 6) and denoised: the video-prediction loss'],['RoPE','3-D (time, row, column) on the 12×10 grid']]}),
+  tok_t: v => !v.touch ? {t:'Touch tokens', s:'t', p:'None: touch is off.'} : {t:'Touch tokens', s:'t', rows:[
+    ['Patchify', v.enc === 'composite' ? 'own pt_patch_embedding: 256×640 image → 8×20 = 160 per latent frame, more than the 120 vision tokens' : 'own pt_patch_embedding: 2×2 tokens per pad → 2×20 = 40 per latent frame'],
+    ['Total', v.enc === 'composite' ? '3 × 160 = 480' : '3 × 40 = 120 (now + 2 future)'],
+    ['Embeddings', v.emb ? 'one learned modality vector, plus a learned vector per grid cell' : 'none'],
+    ['RoPE', v.rope === 'shared' ? 'grid starting at (0, 0): touch tokens reuse the row and column positions of camera tokens' : 'own grid from (0, 0); vision ↔ touch pairs rotate by time only in layers 7–22, so touch has no fake camera geometry']]},
+  tok_a: v => ({t:'Action tokens', s:'a', rows:[['Count','32, one per step'],['Noise','flow matching, shift 1'],['Mask','full attention within the chunk']]}),
+  outer: v => ({t:'Outer layers 0–6 and 23–29', s:'x', p:'14 of 30 layers (HBridge, bottom and top ratio 0.25). Each stream attends only to itself: vision to vision, touch to touch, action to action. Text and proprio still enter through cross-attention.', rows:[]}),
+  joint: v => ({t:'Joint layers 7–22', s:'x', p:'16 layers with one masked attention over every stream. Each expert keeps its own weights; they share the attention (24 heads × 128).',
+    rows:[...(v.touch ? [['Vision ↔ touch', (v.vra ? 'both directions' : 'touch reads vision; vision never reads touch') + '; ' + (v.rope === 'pair' ? 'time-only RoPE for these pairs' : 'shared RoPE grid, touch on camera cells')]] : []),
+      ['Action reads','the now-tokens of ' + (v.touch ? 'vision and touch' : 'vision') + '; future tokens only when j_v' + (v.touch ? ' / j_p' : '') + ' = 1'],['Nobody reads','the action tokens']]}),
+  exp_v: v => ({t:'Video expert', s:'v', rows:[['Model','Wan2.2-TI2V-5B DiT: 30 layers, d 3072, FFN 14336'],['Tokens', v.touch ? 'vision and touch, through the same weights (touch keeps its own patch embedding and head)' : 'vision'],['Training', adl(v)],['Init','FlexPi pretrain, flexpi-pretrain-rgb-preview (step 270k)']]}),
+  exp_a: v => ({t:'Action expert', s:'a', rows:[['Model','ActionDiT: 30 layers, d 1024, FFN 4096'],['Attention','24 heads × 128, the same layout as the video expert, so the two share one attention'],['Training','always fully trained, with the proprio encoder' + (v.touch ? ' and the touch patch embedding and head' : '')]]}),
+  out_v: v => ({t:'Future video', s:'v', rows:[['Head','video head → flow velocity for the 2 future latents'],['Loss','flow matching, weight 1, on every training sample'],['Deploy','not generated']]}),
+  out_t: v => !v.touch ? {t:'Future touch', s:'t', p:'Touch is off.'} : {t:'Future touch', s:'t', rows:[['Head','pt_head → flow velocity for the 2 future touch latents'],['Loss','flow matching, weight 1 (lambda_tactile), on every training sample'],['Deploy','not generated']]},
+  out_a: v => ({t:'Action chunk out', s:'a', rows:[['Output','32 × 54 joint deltas, de-normalized and added to qpos_t'],['Deploy','10 flow steps; the first 16 actions (0.8 s) run, then the policy is queried again'],['Loss','flow matching, weight 1']]})
+};
+
+/* ── Figure ────────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+let fig;
+const T = (x, y, s, c = 'sub', a = 'start') => `<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${esc(s)}</text>`;
+const R = (x, y, w, h, c, rx = 6, sty = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="${c}"${sty ? ` style="${sty}"` : ''}/>`;
+const W = (x1, y1, x2, y2, s, f) => `<path d="M${x1} ${y1}L${x2} ${y2}" class="wire w-${s}${f ? ' flow' : ''}" marker-end="url(#ah-${s})"/>`;
+const blk = (id, s, inner, dim) => `<g class="blk s-${s}${st.sel === id ? ' sel' : ''}${dim ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(DET[id](cur()).t)}">${inner}</g>`;
+const COL = {v:'var(--vis)', t:'var(--tac)', a:'var(--act)', x:'var(--muted)'};
+const DEFS = '<defs>' + Object.entries(COL).map(([k, c]) => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:${c}"/></marker>`
+  + `<pattern id="grid-${k}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:${c}"/><path d="M6 0V6H0" style="fill:none;stroke:#fff;stroke-opacity:.6"/></pattern>`
+  + `<pattern id="hatch-${k}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" style="fill:color-mix(in srgb,${c} 14%,#fff)"/><line x1="0" y1="0" x2="0" y2="5" style="stroke:${c};stroke-width:2"/></pattern>`).join('')
+  + '<radialGradient id="blob"><stop offset="0" style="stop-color:var(--tac);stop-opacity:.9"/><stop offset="1" style="stop-color:var(--tac);stop-opacity:0"/></radialGradient></defs>';
+const Y = {v:106, t:252, a:398}, H = {v:100, t:100, a:76};
+const mid = k => Y[k] + H[k] / 2;
+const cam = (x, y) => R(x, y, 60, 48, 'box', 3) + `<polygon points="${x+6},${y+44} ${x+54},${y+44} ${x+46},${y+28} ${x+14},${y+28}" style="fill:color-mix(in srgb,var(--vis) 30%,#fff)"/>`
+  + `<rect x="${x+21}" y="${y+20}" width="8" height="10" rx="1" style="fill:var(--vis)"/><circle cx="${x+39}" cy="${y+25}" r="4.5" style="fill:var(--vis)"/>`
+  + [0, 30].map(d => R(x + d, y + 48, 30, 24, 'box', 3) + `<path d="M${x+d+8} ${y+72}Q${x+d+15} ${y+55} ${x+d+22} ${y+72}" style="fill:color-mix(in srgb,var(--vis) 40%,#fff)"/>`).join('');
+const tagOf = (k, v) => v.adapt === 'full' ? '' : v.adapt === 'split' ? (k === 'v' ? 'vision LoRA' : 'touch LoRA') : (v.touch ? 'shared LoRA' : 'LoRA');
+
+function draw() {
+  const v = cur(), dep = st.mode === 'deploy', tch = v.touch, trn = !dep, jv = trn && st.jv, jp = trn && st.jp && tch;
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  let o = DEFS, g;
+  // context row
+  o += blk('ctx','x', R(16,18,96,36,'box') + T(64,41,'instruction','lbl2','middle') + R(118,18,96,36,'box') + T(166,41,'proprio 54-D','lbl2','middle'));
+  o += blk('ctx','x', R(238,18,90,36,'box') + T(283,41,'umT5 · MLP','lbl2','middle'));
+  o += blk('ctx','x', R(348,18,126,36,'box') + T(411,41,'text + proprio tok','lbl2','middle'));
+  o += blk('ctx','x', R(494,18,436,36,'box') + T(712,41,'Cross-attention context, read in every block of both experts','lbl2','middle'));
+  o += W(214,36,236,36,'x',0) + W(328,36,346,36,'x',0) + W(474,36,492,36,'x',0);
+  o += [539,709,882].map(x => `<path d="M${x} 56V64" class="tick"/>`).join('');
+  o += T(539,78,'layers 0–6','lbl','middle') + T(539,94,'own stream only','sub','middle');
+  o += T(709,78,'layers 7–22','lbl','middle') + T(709,94,'joint attention','sub','middle');
+  o += T(882,78,'layers 23–29','lbl','middle') + T(882,94,'own stream only','sub','middle');
+  // inputs
+  g = R(38,106,60,72,'box',3,'opacity:.45') + R(31,113,60,72,'box',3,'opacity:.7') + cam(24,120);
+  g += T(108,132,'3 cameras','lbl') + T(108,150,'T-shape 384×320') + T(108,166,'9 frames') + T(108,182,'stride 4 · 1.6 s');
+  o += blk('in_v','v', g);
+  g = '';
+  if (!tch) { g = R(22,262,166,34,'ghost') + T(105,284,'touch off','sub','middle') + T(22,316,'touch','lbl'); }
+  else if (v.enc === 'composite') {
+    g = R(21,259,92,38,'box',2);
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) { const x = 22 + c * 18, y = 260 + r * 18; g += `<rect x="${x}" y="${y}" width="18" height="18" class="tk" style="fill:#fff"/>`; if (c < 2) g += `<circle cx="${x+9}" cy="${y+9}" r="${c ? 6 : 8}" fill="url(#blob)"/>`; }
+    g += T(124,274,'row 1: left') + T(124,292,'row 2: right') + T(22,316,'10 fingertip pads','lbl') + T(22,334,'128² each, tiled 2×5');
+  } else {
+    for (let i = 0; i < 10; i++) { const x = 22 + i * 16 + (i > 4 ? 8 : 0); g += R(x,262,14,14,'tk',2,'fill:#fff'); if (i >= 3 && i <= 6) g += `<circle cx="${x+7}" cy="269" r="${i === 4 || i === 5 ? 7 : 5}" fill="url(#blob)"/>`; }
+    g += T(61,294,'left hand','sub','middle') + T(149,294,'right hand','sub','middle') + T(22,316,'10 fingertip pads','lbl') + T(22,334,'240² → 64², one VAE pass each');
+  }
+  o += blk('in_t','t', g, !tch);
+  g = ''; for (let i = 0; i < 32; i++) { const h = 6 + rnd() * 24; g += `<rect x="${(22 + i * 5.1).toFixed(1)}" y="${(418 - h / 2).toFixed(1)}" width="3.4" height="${h.toFixed(1)}" rx="1" style="fill:color-mix(in srgb,var(--act) 65%,#fff)"/>`; }
+  o += blk('in_a','a', g + T(22,452,'noisy action chunk','lbl') + T(22,468,'32 × 54-D joint Δ'));
+  // encoders
+  const vb = tch ? Y.t + H.t : Y.v + H.v, vc = (Y.v + vb) / 2;
+  o += blk('vae','x', R(238,Y.v,90,vb - Y.v,'box') + T(283,vc - 14,'Wan2.2','lbl','middle') + T(283,vc + 4,'VAE','lbl','middle') + T(283,vc + 22,'frozen','sub','middle') + (tch ? T(283,vc + 38,'shared','sub','middle') : ''));
+  o += blk('inproj','a', R(238,404,90,56,'box') + T(283,428,'in-proj','lbl','middle') + T(283,446,'54 → 1024','sub','middle'));
+  // tokens
+  const toks = (k, sk, tpf, id) => {
+    const h = Math.round(tpf * .35), top = mid(k) - 6 - h / 2; let q = T(348, top - 7, `${tpf} tok / frame`);
+    ['now','+0.8 s','+1.6 s'].forEach((lab, i) => { const x = 348 + i * 45, f = i > 0; q += `<rect x="${x}" y="${top}" width="36" height="${h}" rx="2" class="tk${f && dep ? ' gone' : ''}" style="fill:url(#${f ? 'hatch' : 'grid'}-${sk})"/>` + T(x + 18, top + h + 15, lab, 'sub', 'middle'); });
+    if (id === 'tok_t' && v.emb) q += R(348, top + h + 22, 126, 20, 'box', 4) + T(411, top + h + 36, '+ type & cell emb', 'sub', 'middle');
+    return blk(id, sk, q);
+  };
+  o += toks('v','v',120,'tok_v');
+  o += tch ? toks('t','t',v.tpf,'tok_t') : blk('tok_t','t', R(348,284,126,30,'ghost') + T(411,304,'no touch','sub','middle'), 1);
+  g = ''; for (let i = 0; i < 32; i++) g += `<rect x="${(348 + i * 3.94).toFixed(2)}" y="412" width="2.9" height="34" style="fill:url(#hatch-a)"/>`;
+  o += blk('tok_a','a', g + T(348,464,'32 tok, noised'));
+  // backbone
+  o += blk('joint','x', R(600,100,218,382,'jbg',10));
+  const lane = (k, sk, name, on, mtext) => {
+    const m = mid(k), tg = k === 'a' ? '' : tagOf(k, v);
+    if (!on) return R(494,Y[k],90,H[k],'ghost') + R(606,Y[k],206,H[k],'ghost') + R(834,Y[k],96,H[k],'ghost') + T(709,m + 5,'no touch stream','sub','middle');
+    return blk('outer', sk, R(494,Y[k],90,H[k],'box') + T(539,m - 6,name,'lbl','middle') + T(539,m + 12,'self-attn','sub','middle') + (tg ? T(539,Y[k] + H[k] - 12,tg,'tag','middle') : ''))
+      + blk('joint', sk, R(606,Y[k],206,H[k],'strip') + T(709,m + 5,mtext,'sub','middle'))
+      + blk('outer', sk, R(834,Y[k],96,H[k],'box') + T(882,m + (tg ? -4 : 5),name,'lbl','middle') + (tg ? T(882,Y[k] + H[k] - 12,tg,'tag','middle') : ''));
+  };
+  o += lane('v','v','vision',1, dep ? 'prefilled once' : 'now + future');
+  o += lane('t','t','touch',tch, dep ? 'prefilled once' : 'now + future');
+  o += lane('a','a','action',1, dep ? '10 flow steps' : 'flow matching');
+  [['v',trn],['t',trn],['a',true]].forEach(([k, f]) => { if (k === 't' && !tch) return; const m = mid(k); o += W(214,m,236,m,k,f) + W(328,m,346,m,k,f) + W(474,m,492,m,k,f) + W(584,m,604,m,k,f) + W(812,m,832,m,k,f) + W(930,m,950,m,k,f); });
+  if (tch) {
+    o += v.vra ? W(616,Y.t - 2,616,Y.v + H.v + 4,'t',trn) : `<path d="M616 ${Y.t - 2}V${Y.v + H.v + 4}" class="blocked"/><path d="M610 223l12 12M622 223l-12 12" style="stroke:var(--tac);stroke-width:2.4"/>`;
+    o += W(638,Y.v + H.v + 2,638,Y.t - 4,'v',trn);
+    o += T(652,225, v.vra ? 'vision ⇄ touch' : 'blocked: vision','lbl2') + T(652,241, v.vra ? (v.rope === 'pair' ? 'time-only RoPE' : 'shared RoPE cells') : 'never reads touch');
+  }
+  o += `<path d="M790 ${Y.v + H.v + 2}V${Y.a - 4}" class="halo"/>` + W(790,Y.v + H.v + 2,790,Y.a - 4,'v',true);
+  if (tch) o += W(804,Y.t + H.t + 2,804,Y.a - 4,'t',true);
+  const fut = [jv && 'vision', jp && 'touch'].filter(Boolean);
+  o += T(612,372,'action reads now-tokens','lbl2') + T(612,388, dep ? 'from the KV cache' : fut.length ? '+ future ' + fut.join(' & ') : 'only (deploy regime)');
+  // experts
+  o += blk('exp_v','v', R(494,500,270,50,'box') + `<rect x="504" y="510" width="8" height="${tch ? 15 : 30}" style="fill:var(--vis)"/>` + (tch ? '<rect x="504" y="525" width="8" height="15" style="fill:var(--tac)"/>' : '')
+    + T(522,521,'Video expert · Wan2.2-TI2V-5B','lbl') + T(522,539,'d 3072 · ' + ads(v)));
+  o += blk('exp_a','a', R(774,500,156,50,'box') + '<rect x="784" y="510" width="8" height="30" style="fill:var(--act)"/>' + T(800,521,'Action expert','lbl') + T(800,539,'ActionDiT · d 1024'));
+  // outputs
+  o += blk('out_v','v', R(952,Y.v + 14,152,72,'box') + T(966,Y.v + 38,'future video','lbl') + T(966,Y.v + 56,'video head') + T(966,Y.v + 72, dep ? 'not generated' : 'flow loss, always'), dep);
+  o += blk('out_t','t', R(952,Y.t + 14,152,72, tch ? 'box' : 'ghost') + T(966,Y.t + 38,'future touch','lbl') + T(966,Y.t + 56, tch ? 'pt_head' : 'touch off') + T(966,Y.t + 72, tch ? (dep ? 'not generated' : 'flow loss, always') : ''), dep || !tch);
+  o += blk('out_a','a', R(952,Y.a + 6,152,64,'box') + T(966,Y.a + 30,'action chunk','lbl') + T(966,Y.a + 48,'32 × 54 · run 16') + T(966,Y.a + 64, dep ? '0.8 s, then re-query' : 'flow loss'));
+  // badges from settings and configs in configs/
+  for (const [b, list] of Object.entries(marks())) {
+    let [x, y] = ANCHOR[b];
+    for (const m of list) {
+      if (!m.tag) continue;
+      const w = Math.round(String(m.tag).length * 7.2 + 16);
+      x -= w;
+      o += blk(b, 'e', R(x, y - 10, w, 20, 'badge', 10) + T(x + w / 2, y + 4, m.tag, 'btxt', 'middle'));
+      x -= 4;
+    }
+  }
+  fig.innerHTML = o;
+}
+
+/* ── Results ───────────────────────────────────────────────────────────── */
+const sum = a => a.reduce((p, q) => p + q, 0);
+const N = () => STUDY.episodes * STUDY.tasks.length;
+const pct = a => (100 * sum(a) / N()).toFixed(1);
+const has = r => r && Array.isArray(r.sr);
+const lscr = x => x == null ? '—' : x.toFixed(3).replace(/^0/, '');
+const envName = e => (STUDY.evals[e] && STUDY.evals[e].label) || e || '';
+function resultLine(c) {
+  const r = c.results || {}, used = new Set();
+  let h = `<b>${esc(c.name)}</b>: `;
+  if (has(r)) { h += `${sum(r.sr)} / ${N()} successes (${pct(r.sr)}%)${r.lscr != null ? `, mean LSCR ${lscr(r.lscr)}` : ''}, per task (${STUDY.tasks.join(' · ')}) ${r.sr.join(' · ')}${r.env ? `, ${esc(envName(r.env))}` : ''}.`; used.add(r.env); }
+  else h += r.text ? esc(r.text) + (/[.!?]$/.test(r.text) ? '' : '.') : 'no results yet.';
+  if (c.note) h += ' ' + esc(c.note);
+  const k = c.control && byId(c.control);
+  if (k && has(k.results)) { h += ` Matched control ${esc(k.name)}: ${sum(k.results.sr)} / ${N()}${k.results.env !== r.env ? `, ${esc(envName(k.results.env))}` : ''}.`; used.add(k.results.env); }
+  for (const ref of STUDY.refs) if (has(ref)) { h += ` ${esc(ref.name)}: ${sum(ref.sr)} / ${N()}${ref.env ? `, ${esc(envName(ref.env))}` : ''}.`; used.add(ref.env); }
+  const notes = [...used].filter(e => STUDY.evals[e]).map(e => `${STUDY.evals[e].label}: ${STUDY.evals[e].text}`);
+  return h + (notes.length ? `<small>${notes.map(esc).join('<br>')}</small>` : '');
+}
+
+/* ── Controls, details, mask, table ────────────────────────────────────── */
+function controls() {
+  const m = match(), v = cur();
+  $('pre').innerHTML = CONFIGS.map(c => `<button type="button" data-p="${esc(c.id)}" aria-pressed="${!!m && m.id === c.id}">${esc(c.name)}${c.ours ? ' (ours)' : ''}</button>`).join('');
+  const groups = [...new Set(SETTINGS.map(s => s.group))];
+  $('set').innerHTML = groups.map(gn => `<div class="sg"><h3>${esc(gn)}</h3>` + SETTINGS.filter(s => s.group === gn).map(s => {
+    const dis = off(s, st);
+    return `<div class="row${dis ? ' dim' : ''}"><span>${esc(s.label)}</span><div class="bt">` + s.options.map((o, i) =>
+      `<button type="button" data-k="${esc(s.key)}" data-i="${i}" aria-pressed="${!dis && st[s.key] === o.value}"${dis || (o.disabledWhen && o.disabledWhen(st)) ? ' disabled' : ''}${o.title ? ` title="${esc(o.title)}"` : ''}>${esc(o.label)}</button>`).join('') + '</div></div>';
+  }).join('') + '</div>').join('');
+  $('res').innerHTML = m ? resultLine(m) : 'No config uses this combination of settings.';
+  const caps = SETTINGS.filter(s => !off(s, st)).map(s => opt(s, st[s.key])).filter(o => o && o.caption).map(o => ' ' + esc(o.caption)).join('');
+  $('cap').innerHTML = (st.mode === 'train'
+    ? `<b>Training.</b> Every sample draws j_v and j_p from Bernoulli(0.5); the j buttons pick one draw. Future video${v.touch ? ' and touch' : ''} latents are always noised and denoised (flow matching, shift 6; actions shift 1). The flags only decide whether the action tokens may also read those future tokens. j_v = j_p = 0 is the deploy regime: ${v.touch ? '25%' : '50%'} of samples.`
+    : `<b>Deploy (action-only).</b> The current frame from each camera${v.touch ? ' and touch pad' : ''} is encoded once and prefilled into a KV cache. The action expert then runs 10 flow steps on a 32-step chunk, reading that cache in layers 7–22. The first 16 actions (0.8 s at 20 Hz) run before the next query. No future video or touch is generated.`) + caps;
+}
+function details() {
+  const d = DET[st.sel](cur()), rows = (d.rows || []).slice();
+  for (const m of marks()[st.sel] || []) { if (m.rows && m.rows.length) rows.push(...m.rows); else if (m.src) rows.push(m.src); }
+  $('det').innerHTML = `<h2><span class="kind s-${d.s}"></span>${esc(d.t)}</h2>` + (d.p ? `<p>${esc(d.p)}</p>` : '') + (rows.length ? `<dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : '');
+}
+const ROWS = [['fv','vision','now','v'],['rv','vision','future','v'],['ft','touch','now','t'],['rt','touch','future','t'],['a','action','','a']];
+const sl = x => x === 'a' ? 'a' : x[1];
+function can(r, c) {
+  const dep = st.mode === 'deploy', jv = !dep && st.jv, jp = !dep && st.jp && st.touch, vra = st.vra || !st.touch;
+  if (st.band === 'outer') { if (sl(r) !== sl(c)) return 0; if ((r === 'fv' && c === 'rv') || (r === 'ft' && c === 'rt')) return 0; return 1; }
+  const xr = jv !== jp ? 'xor' : 1;
+  const M = {fv:{fv:1,rv:0,ft:vra?1:'vc',rt:0,a:0}, rv:{fv:1,rv:1,ft:vra?1:'vc',rt:vra?xr:'vc',a:0}, ft:{fv:1,rv:0,ft:1,rt:0,a:0}, rt:{fv:1,rv:xr,ft:1,rt:1,a:0}, a:{fv:1,rv:jv?1:'j',ft:1,rt:jp?1:'j',a:1}};
+  return M[r][c];
+}
+function mask() {
+  const dep = st.mode === 'deploy', rows = ROWS.filter(r => (st.touch || r[3] !== 't') && (!dep || r[2] !== 'future'));
+  $('mx').style.gridTemplateColumns = `max-content repeat(${rows.length},minmax(28px,44px))`;
+  let h = '<div></div>' + rows.map(c => `<div class="ch s-${c[3]}"><i></i>${c[1]}<br>${c[2] || '&nbsp;'}</div>`).join('');
+  for (const r of rows) h += `<div class="rh s-${r[3]}"><i></i>${r[1]} ${r[2]}</div>` + rows.map(c => { const k = can(r[0], c[0]); return `<div class="c s-${r[3]} ${k === 1 ? 'on' : k === 0 ? '' : k}" aria-label="${r[1]} ${r[2]} reads ${c[1]} ${c[2]}: ${k === 1 ? 'yes' : k === 0 ? 'no' : k === 'j' ? 'only if flag' : k === 'xor' ? 'cut' : 'blocked'}">${k === 'vc' ? '×' : ''}</div>`; }).join('');
+  $('mx').innerHTML = h;
+  $('b-joint').setAttribute('aria-pressed', st.band === 'joint'); $('b-outer').setAttribute('aria-pressed', st.band === 'outer');
+  let m = st.band === 'outer' ? 'Outer layers: each stream reads only itself, and now-tokens never read future tokens.'
+    : dep ? 'Deploy, layers 7–22: j_v = j_p = 0, so only now-tokens exist. They read each other, and the action reads them and itself. Nothing reads the action tokens.'
+    : 'Layers 7–22: now-tokens read only now-tokens, future tokens read everything except actions, and nothing reads the action tokens.';
+  if (st.band === 'joint' && !dep && st.touch && st.jv !== st.jp) m += ' Because j_v ≠ j_p, future vision and future touch cannot read each other in this sample.';
+  if (st.band === 'joint' && st.touch && !st.vra) m += ' Vision tokens never read touch tokens.';
+  $('mcap').textContent = m;
+}
+function table() {
+  const m = match();
+  const rows = SETTINGS.filter(s => s.preset).map(s => [s.label, c => { const P = presetState(c); return off(s, P) ? '—' : (opt(s, P[s.key]) || {}).label; }]);
+  rows.push([`Successes / ${N()}`, c => has(c.results) ? sum(c.results.sr) : (c.results && c.results.text) || '—', 1],
+    [`Per task (${STUDY.tasks.join(' · ')})`, c => has(c.results) ? c.results.sr.join(' · ') : '—', 1],
+    ['Mean LSCR', c => has(c.results) ? lscr(c.results.lscr) : '—', 1],
+    ['Evaluation', c => has(c.results) ? envName(c.results.env) : '—'],
+    ['Config file', c => c.cfg || '—', 0, 1]);
+  if (CONFIGS.some(c => c.author)) rows.push(['Added by', c => c.author || '—']);
+  $('tab').innerHTML = `<thead><tr><th></th>${CONFIGS.map(c => `<th class="${m && c.id === m.id ? 'cur' : ''}"><button type="button" data-p="${esc(c.id)}" aria-pressed="${!!m && c.id === m.id}">${esc(c.name)}${c.ours ? ' (ours)' : ''}</button></th>`).join('')}</tr></thead><tbody>`
+    + rows.map(([k, f, n, code]) => `<tr><th scope="row">${esc(k)}</th>${CONFIGS.map(c => `<td class="${n ? 'n ' : ''}${m && c.id === m.id ? 'cur' : ''}">${code ? `<code>${esc(f(c))}</code>` : esc(f(c))}</td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+function problems() {
+  const el = $('err'); if (!el) return;
+  el.hidden = !PROBLEMS.length;
+  el.innerHTML = PROBLEMS.length ? `<b>Problems in configs/ (the page skips what it cannot use):</b><ul>${PROBLEMS.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
+}
+
+function render(keep) {
+  const a = document.activeElement, fid = keep && a && a.closest && a.closest('#fig .blk') ? a.dataset.id : null;
+  const bk = a && a.dataset ? (a.dataset.k ? `[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a.dataset.p && a.closest('#pre') ? `#pre [data-p="${a.dataset.p}"]` : null) : null;
+  controls(); draw(); details(); mask(); table();
+  if (fid) { const el = fig.querySelector(`[data-id="${fid}"]`); if (el) el.focus(); }
+  else if (bk) { const el = document.querySelector(bk); if (el && !el.disabled) el.focus(); }
+  const m = match(), h = '#' + (m ? m.id.replace(/_/g, '-') : 'custom');
+  if (location.hash !== h) location.replace(h);
+}
+const fromHash = () => location.hash.slice(1).replace(/-/g, '_');
+
+function validate() {
+  const ok = [], ids = new Set();
+  for (const c of CONFIGS) {
+    const w = c.file;
+    if (typeof c.id !== 'string' || !/^[A-Za-z0-9_]+$/.test(c.id)) { problem(`${w}: a config needs an id made of letters, digits and _`); continue; }
+    if (ids.has(c.id)) { problem(`${w}: config id "${c.id}" is already used`); continue; }
+    ids.add(c.id); c.name = c.name || c.id; c.settings = Object.assign({}, c.settings);
+    for (const [k, val] of Object.entries(c.settings)) {
+      const s = SBY[k];
+      if (!s) { problem(`${w}: config "${c.id}" sets unknown setting "${k}"`); delete c.settings[k]; }
+      else if (!s.preset) { problem(`${w}: config "${c.id}": "${k}" is a view setting, not part of a config`); delete c.settings[k]; }
+      else if (!opt(s, val)) { problem(`${w}: config "${c.id}": ${k} = ${JSON.stringify(val)} is not one of ${s.options.map(o => JSON.stringify(o.value)).join(', ')}`); delete c.settings[k]; }
+    }
+    checkMarks(c.marks, `${w}: config "${c.id}"`);
+    if (c.results) {
+      c.results = Object.assign({}, c.results);
+      if (c.results.sr != null && (!Array.isArray(c.results.sr) || c.results.sr.length !== STUDY.tasks.length || !c.results.sr.every(Number.isFinite))) { problem(`${w}: config "${c.id}": results.sr needs one number per task (${STUDY.tasks.join(', ')})`); delete c.results.sr; }
+      if (c.results.env && !STUDY.evals[c.results.env]) problem(`${w}: config "${c.id}": results.env "${c.results.env}" is not defined in configs/index.js`);
+    }
+    ok.push(c);
+  }
+  CONFIGS.splice(0, CONFIGS.length, ...ok);
+  for (const c of CONFIGS) if (c.control && !ids.has(c.control)) problem(`${c.file}: config "${c.id}": control "${c.control}" is not a config id`);
+  for (const c of CONFIGS) {   // a config whose settings equal an earlier one's can never be selected
+    for (const s of SETTINGS) st[s.key] = s.default;
+    loadPreset(c);
+    const m = match();
+    if (m && m !== c) problem(`${c.file}: config "${c.id}" has the same settings as "${m.id}", so its button can never be selected; add a setting that tells them apart`);
+  }
+}
+
+function start() {
+  fig = $('fig');
+  validate();
+  for (const s of SETTINGS) st[s.key] = s.default;
+  const init = byId(fromHash()) || CONFIGS.find(c => c.ours);
+  if (init) loadPreset(init); else normalize();
+  if ($('about')) $('about').textContent = STUDY.about || '';
+  problems();
+  const choose = id => { st.sel = id; if (id === 'outer' || id === 'joint') st.band = id; render(true); };
+  document.addEventListener('click', e => {
+    const p = e.target.closest('button[data-p]'); if (p) { const c = byId(p.dataset.p); if (c) { loadPreset(c); render(); } return; }
+    const k = e.target.closest('button[data-k]'); if (k && !k.disabled) { st[k.dataset.k] = SBY[k.dataset.k].options[+k.dataset.i].value; normalize(); render(); return; }
+    const b = e.target.closest('button[data-b]'); if (b) { st.band = b.dataset.b; st.sel = b.dataset.b; render(); return; }
+    const g = e.target.closest('#fig .blk'); if (g) choose(g.dataset.id);
+  });
+  fig.addEventListener('keydown', e => { const g = e.target.closest('.blk'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(g.dataset.id); } });
+  window.addEventListener('hashchange', () => { const c = byId(fromHash()), m = match(); if (c && (!m || m.id !== c.id)) { loadPreset(c); render(); } });
+  render();
+}
+})();

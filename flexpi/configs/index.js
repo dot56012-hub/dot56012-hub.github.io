@@ -1,0 +1,25 @@
+/* The list of config files, and what the results in them mean.
+   To add a preset or a setting: create configs/<name>.js and add '<name>' to the list at the bottom.
+   The list order is the order of the preset buttons and table columns. See README.md. */
+
+FlexFig.study({
+  tasks: ['26', '32', '73'],      // Bench2Dex task ids; results.sr has one number per task
+  episodes: 50,                   // evaluation scenes per task
+  evals: {                        // results.env must be one of these keys
+    fixed: {label: 'fixed eval env', text: 'evaluated 2026-12-06 with the table textures restored and no clamp on the state anchor.'},
+    old:   {label: 'old eval env', text: 'evaluated 2026-12-04. Table textures were missing, so most scenes had a black table, and the state anchor was clamped.'}
+  },
+  refs: [                         // baselines shown next to every result
+    {name: 'GR00T N1.7 tactile (released checkpoint, our eval)', sr: [10, 9, 2], lscr: .440, env: 'old'}
+  ],
+  about: 'All runs start from the same pretrained FlexPi checkpoint and train for 20k steps at global batch 64 on Bench2Dex tasks 26, 32 and 73 together, with the same three cameras. They are evaluated on the same 50 scenes per task. Click a column name to load that preset.'
+});
+
+FlexFig.load([
+  'vision',
+  'tiled',
+  'tacpair_base',
+  'vision_full',
+  'tacpair_full',
+  'videoclean'
+]);

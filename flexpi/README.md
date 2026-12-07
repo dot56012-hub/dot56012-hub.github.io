@@ -1,0 +1,95 @@
+# FlexPi architecture figure
+
+An interactive figure of the FlexPi model with touch, published at <https://dot56012-hub.github.io/flexpi/>.
+
+Each button changes one setting and redraws the figure, the block details and the attention mask. A **preset** (a "config") is a named set of those settings, usually one trained run, together with its results.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `index.html` | page layout and styles |
+| `figure.js` | the drawing, the built-in settings and the loader; you don't need to edit it to add a preset or a setting |
+| `configs/index.js` | the list of config files (in button order), the tasks, the evaluation environments and the baselines |
+| `configs/<name>.js` | one file per preset or contribution |
+| `configs/example.js` | a template; it is not in the list, so the page doesn't load it |
+
+## Add a preset
+
+1. Copy `configs/example.js` to `configs/<your_name>.js`. Delete the `FlexFig.setting` part if you only use existing settings.
+2. Fill in `FlexFig.config({...})`. The fields are listed below.
+3. Add `'<your_name>'` to the list at the bottom of `configs/index.js`.
+4. Open the page and check it. If a config file has a mistake, a red box at the top of the page lists it, and the page skips the parts it can't use.
+
+### Config fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | letters, digits and `_`. The page link is the id with `_` written as `-`, for example `#tacpair-full` |
+| `name` | no | button and column label; defaults to `id` |
+| `settings` | yes | `{key: value}` for the settings this run uses. Keys you leave out take their default. Values must be one of the setting's option values (see below) |
+| `results` | no | `{sr: [one success count per task], lscr: 0.638, env: 'fixed'}`, or `{text: 'training'}` before there are numbers. `env` must be a key of `evals` in `configs/index.js` |
+| `control` | no | id of the matched control preset; its result is shown next to this one |
+| `note` | no | one or two sentences shown with the result |
+| `cfg` | no | the training config file name |
+| `author` | no | adds an "Added by" row to the table |
+| `ours` | no | `true` adds "(ours)" to the label; the page opens on the first preset with it |
+| `marks` | no | extra details on figure blocks while this preset is selected; same format as option marks below |
+
+Two presets can't have identical settings: the page can only select one of them. If your run differs in something the buttons don't show yet, add a setting for it.
+
+### Built-in settings
+
+| Key | Values (default in bold) |
+|---|---|
+| `touch` | **`true`**, `false` |
+| `enc` | `'composite'` (tiled 2×5, 128² per pad), **`'per_sensor'`** (each pad alone, 64²) |
+| `rope` | `'shared'` (camera RoPE cells), **`'pair'`** (own grid, time-only with vision) |
+| `emb` | `false`, **`true`** (modality + cell embeddings) |
+| `vra` | **`true`**, `false` (vision reads touch; `false` is VideoClean) |
+| `adapt` | `'shared'` (one LoRA r64), `'split'` (LoRA r64 per stream; touch only), **`'full'`** (full fine-tune) |
+
+`enc`, `rope`, `emb` and `vra` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
+
+## Add a setting
+
+Call `FlexFig.setting({...})` in your config file, before the presets that use it. This adds a row of buttons. Existing presets get the default value, so they still match. See `configs/example.js`.
+
+| Field | Meaning |
+|---|---|
+| `key` | letters, digits and `_` |
+| `label` | the row label |
+| `group` | the box the row goes in; a new name makes a new box |
+| `options` | at least two: `{value, label, marks, caption, disabledWhen, fallback}` |
+| `default` | the value for presets that don't set it; defaults to the first option's value |
+| `disabledWhen` | optional function of the current state, e.g. `s => !s.touch`; greys the row out and leaves it out of preset matching |
+
+An option can show up in the figure in two ways:
+
+- **`marks`**: `{blockId: {tag: 'TTT', rows: [['Label', 'text'], ...]}}`. A `tag` draws a small purple badge on the block. `rows` are added to the details panel when someone clicks that block. Keep tags under 18 characters.
+- **`caption`**: a sentence added under the figure while the option is on.
+
+Block ids:
+
+| Id | Block |
+|---|---|
+| `ctx` | instruction, proprio and cross-attention context (top row) |
+| `in_v`, `in_t`, `in_a` | camera input, touch input, noisy action chunk |
+| `vae`, `inproj` | Wan2.2 VAE, action input projection |
+| `tok_v`, `tok_t`, `tok_a` | vision, touch and action tokens |
+| `outer`, `joint` | outer layers 0–6 and 23–29, joint layers 7–22 |
+| `exp_v`, `exp_a` | video expert, action expert |
+| `out_v`, `out_t`, `out_a` | future video, future touch, action chunk out |
+
+## Changes that need `figure.js`
+
+Badges and detail rows cover most new methods. Edit `figure.js` if a setting has to change the drawing itself, for example a new stream lane, a different token count or a new arrow, or if it changes the attention mask:
+
+- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas.
+- `DET` holds the details text for each block.
+- `can(row, col)` is the attention-mask rule behind "Who reads whom".
+- The built-in settings are the `setting({...})` calls near the top.
+
+## View it locally
+
+Open `index.html` in a browser; no server or build step is needed. If your browser refuses to load the config files from disk, run `python3 -m http.server` in this folder and open <http://localhost:8000/>.

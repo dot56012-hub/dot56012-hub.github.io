@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlexPi architecture</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#1f2328;--muted:#5f6670;--line:#d8dce1;--panel:#f6f7f9;--vis:#1f6fb4;--tac:#d62728;--act:#2a9d3a;--ext:#7b3fa0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding:22px max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:32px;line-height:1.1;margin:0 0 6px}
+h2{font-size:20px;margin:0 0 8px}
+h3{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.lede{margin:0;color:var(--muted);max-width:85ch}
+button{font:inherit;font-size:14px;min-height:38px;padding:6px 12px;border:1px solid #b9bfc7;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--vis);outline-offset:2px}
+.bt{display:flex;flex-wrap:wrap;gap:6px}
+.pre{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:16px}
+.pre>span{font-weight:600}
+#res{margin:12px 0 0;font-size:15px}
+#res small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;margin-top:16px}
+.sg{border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;align-items:center;padding:5px 0}
+.row>span{font-size:14px}
+.row.dim>span{color:#9aa0a8}
+.scroll{overflow-x:auto}
+#fig{display:block;width:100%;min-width:1000px;height:auto}
+.hint{display:none;font-size:14px;color:var(--muted);margin:0 0 6px}
+@media(max-width:1060px){.hint{display:block}}
+figure{margin:0}
+figcaption{font-size:15px;color:var(--muted);max-width:110ch;margin-top:8px}
+figcaption b{color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.below{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.panel{border:1px solid var(--line);border-radius:8px;padding:16px 18px}
+.panel>p{margin:0 0 10px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
+dt{color:var(--muted)}
+dd{margin:0}
+.kind{display:inline-block;width:12px;height:12px;margin-right:8px;background:var(--c)}
+.s-v{--c:var(--vis)}.s-t{--c:var(--tac)}.s-a{--c:var(--act)}.s-x{--c:var(--muted)}.s-e{--c:var(--ext)}
+.mx{display:grid;gap:4px;align-items:center;font-size:13px;margin-top:10px}
+.mx .ch{text-align:center;line-height:1.2;color:var(--muted)}
+.mx .rh{padding-right:8px;white-space:nowrap}
+.mx i{display:inline-block;width:9px;height:9px;background:var(--c);margin-right:5px}
+.mx .ch i{display:block;margin:0 auto 3px}
+.c{aspect-ratio:1;border-radius:4px;border:1px solid var(--line);display:grid;place-items:center;color:var(--tac);font-weight:700}
+.c.on{background:var(--c);border-color:var(--c)}
+.c.xor{border:2px dotted var(--muted)}
+.c.j{border:2px dashed var(--c)}
+.c.vc{border:2px solid var(--tac)}
+.mcap{font-size:14px;color:var(--muted);margin:10px 0 0}
+.mleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-top:10px}
+.mleg span{display:inline-flex;align-items:center;gap:6px}
+.mleg .c{width:16px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:820px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{vertical-align:bottom}
+thead button{font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cur{background:#eef4fb}
+tbody th{font-weight:500;color:var(--muted);white-space:nowrap}
+footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+code{font-size:.92em;overflow-wrap:anywhere}
+#fig .lbl{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--ink)}
+#fig .lbl2{font:13px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--ink)}
+#fig .sub{font:12.5px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--muted)}
+#fig .tag{font:600 12.5px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--c)}
+#fig text{pointer-events:none}
+#fig .badge{fill:var(--ext);stroke:#fff;stroke-width:1.5}
+#fig .btxt{font:600 12px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#fff}
+#fig .box{fill:color-mix(in srgb,var(--c) 7%,#fff);stroke:color-mix(in srgb,var(--c) 55%,#fff);stroke-width:1.2}
+#fig .strip{fill:color-mix(in srgb,var(--c) 10%,#fff);stroke:transparent;stroke-width:1.2}
+#fig .jbg{fill:#f6f7f9;stroke:var(--line);stroke-dasharray:4 4}
+#fig .ghost{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+#fig .blk{cursor:pointer;outline:none}
+#fig .blk:hover .box,#fig .blk:focus-visible .box,#fig .blk:hover .strip,#fig .blk:focus-visible .strip{stroke:var(--c);stroke-width:2}
+#fig .blk.sel .box,#fig .blk.sel .strip,#fig .blk.sel .jbg{stroke:var(--c);stroke-width:2.4;stroke-dasharray:none}
+#fig .off{opacity:.3}
+#fig .tk{stroke:var(--c);stroke-width:1}
+#fig .gone{opacity:.25;stroke-dasharray:3 3}
+#fig .wire{fill:none;stroke-width:2}
+#fig .w-v{stroke:var(--vis)}#fig .w-t{stroke:var(--tac)}#fig .w-a{stroke:var(--act)}#fig .w-x{stroke:var(--muted)}
+#fig .flow{stroke-dasharray:6 5;animation:fl .9s linear infinite}
+@keyframes fl{to{stroke-dashoffset:-11}}
+@media(prefers-reduced-motion:reduce){#fig .flow{animation:none}}
+#fig .halo{stroke:#fff;stroke-width:7;fill:none}
+#fig .blocked{stroke:var(--muted);stroke-dasharray:3 4;stroke-width:2;fill:none}
+#fig .tick{stroke:var(--muted);stroke-width:1.5}
+@media(max-width:860px){.below{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){h1{font-size:28px}.row{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:minmax(0,1fr);gap:2px}dd{margin-bottom:8px}}
+#err{border:1px solid var(--tac);background:#fdf2f2;border-radius:8px;padding:10px 14px;margin-top:14px;font-size:14px}
+#err ul{margin:4px 0 0;padding-left:20px}
+footer a{color:var(--vis)}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:8px">
+ <div class="wrap">
+  <h1>FlexPi architecture</h1>
+  <p class="lede">Vision and fingertip touch run through one Wan2.2 video expert as separate token streams. They meet each other, and the action expert, only in the 16 middle layers. Each button below changes one setting and redraws the figure; a preset sets all of them at once.</p>
+  <div id="err" role="alert" hidden></div>
+  <div class="pre"><span>Preset</span><div class="bt" id="pre"></div></div>
+  <p id="res" aria-live="polite"></p>
+  <div class="set" id="set"></div>
+ </div>
+</header>
+
+<section class="band" style="padding-top:8px">
+ <div class="wrap">
+  <p class="hint">Scroll sideways to see the whole figure. Click a block for details.</p>
+  <figure>
+   <div class="scroll"><svg id="fig" viewBox="0 0 1120 566" role="img" aria-label="FlexPi architecture: camera and fingertip touch tokens share a Wan2.2 video expert; the action expert reads them in layers 7 to 22"></svg></div>
+   <div class="legend">
+    <span><i style="background:var(--vis)"></i>vision</span>
+    <span><i style="background:var(--tac)"></i>touch</span>
+    <span><i style="background:var(--act)"></i>action</span>
+    <span><i style="background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px);border:1px solid var(--muted)"></i>noised tokens</span>
+    <span><i style="background:var(--ext);border-radius:6px"></i>added by a config or setting</span>
+    <span>Arrows between lanes point from the tokens being read to the tokens reading them.</span>
+   </div>
+   <figcaption id="cap"></figcaption>
+  </figure>
+ </div>
+</section>
+
+<section class="band" style="padding-top:4px">
+ <div class="wrap below">
+  <div class="panel" id="det" aria-live="polite"></div>
+  <div class="panel">
+   <h2>Who reads whom</h2>
+   <p>Attention mask for the current settings. Each row is a group of query tokens, and each filled cell is a group of keys that row may read.</p>
+   <div class="bt">
+    <button type="button" id="b-joint" data-b="joint">Layers 7–22</button>
+    <button type="button" id="b-outer" data-b="outer">Layers 0–6, 23–29</button>
+   </div>
+   <div class="mx" id="mx"></div>
+   <div class="mleg">
+    <span><span class="c on s-x"></span>reads</span>
+    <span><span class="c j s-x"></span>reads only if its j flag is 1</span>
+    <span><span class="c xor"></span>cut when j_v ≠ j_p</span>
+    <span><span class="c vc">×</span>blocked (vision reads touch = no)</span>
+   </div>
+   <p class="mcap" id="mcap"></p>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:4px">
+ <div class="wrap">
+  <h2>Presets</h2>
+  <p class="lede" id="about" style="margin-bottom:10px"></p>
+  <div class="scroll"><table id="tab"></table></div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap">
+  <p style="margin:0 0 4px">Drawn from the FlexPi configs (<code>configs/task/bench2dex_b2d3_*.yaml</code>, <code>configs/model/flexpi_tactile.yaml</code>) and model code (<code>src/flexpi/models/{mot,flexpi,backbone}.py</code>), checked 2026-12-06.</p>
+  <p style="margin:0">Each preset is one file in <code>configs/</code>. To add a preset or a new setting, see <a href="https://github.com/dot56012-hub/dot56012-hub.github.io/tree/main/flexpi#readme">the README</a>. Link to a preset with its id after #, for example <code>#tacpair-full</code>.</p>
+ </div>
+</footer>
+
+<script src="figure.js"></script>
+<script src="configs/index.js"></script>
+</body>
+</html>
