@@ -13,6 +13,7 @@ Each button changes one setting and redraws the figure, the block details and th
 | `configs/index.js` | the list of config files (in button order), the tasks, the evaluation environments and the baselines |
 | `configs/<name>.js` | one file per preset or contribution |
 | `configs/example.js` | a template; it is not in the list, so the page doesn't load it |
+| `plan/index.html` | the pretraining plan for the week of 7 December 2026 (runs R0–R5, Rv0, Rv1), at <https://dot56012-hub.github.io/flexpi/plan/>; plain HTML, edit it directly |
 
 ## Add a preset
 
