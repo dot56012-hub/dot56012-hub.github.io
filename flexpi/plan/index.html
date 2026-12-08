@@ -155,19 +155,19 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <th>Unblocks</th>
 <th>Status</th>
 </tr></thead><tbody>
-<tr><td>j tie</td><td>Set j_p = j_v in the flex sampler when the flag is on</td><td>Deploy regime (j_v = j_p = 0) is 50% of samples</td><td>All runs</td><td><span class="pill prog">In progress</span></td></tr>
-<tr><td>Slots, iiwa7 + Sharpa</td><td>96-D slot table with signs; load the pretrain&#x27;s 34-D projections into dims 0–33</td><td>96-D with copied weights gives the 54-D output; slot values within joint limits; left and right side-swing signs mirror</td><td>All runs</td><td><span class="pill prog">In progress</span></td></tr>
-<tr><td>Modality forcing</td><td>R2 config: <code>p_present_pointmap: 0.5</code>, <code>cross_modal_predict_pointmap: false</code>; confirm the pair-wise path honours it</td><td>Absent touch gives bit-identical output to touch not passed</td><td>R2</td><td><span class="pill prog">In progress</span></td></tr>
+<tr><td>j tie</td><td><code>flex_joint.tie_jp_to_jv</code>: j_p copies j_v, then the presence AND</td><td>Deploy regime (j_v = j_p = 0) is 50% of samples (25% untied); with touch present at 0.5, j_p = j_v AND present</td><td>All runs</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>Slots, iiwa7 + Sharpa</td><td>Done: <code>UnifiedSlotScatter</code> (96-D table read from the data&#x27;s joint names, signs supported); <code>pretrained_ckpt_expand_action_dim</code> loads the 34-D pretrain into dims 0–33. Left: touch region embeddings</td><td>96-D with slot-copied weights gives the 54-D output; directions by forward kinematics; limits; left and right on the same slots. All pass</td><td>All runs</td><td><span class="pill prog">In progress</span></td></tr>
+<tr><td>Modality forcing</td><td>R2 config written (<code>p_present_pointmap: 0.5</code>, <code>cross_modal_predict_pointmap: false</code>); confirm the pair-wise path honours it</td><td>Absent touch gives bit-identical output to touch not passed</td><td>R2</td><td><span class="pill prog">In progress</span></td></tr>
 <tr><td>View forcing</td><td>Port <code>kill_absent_sensors_</code> to the per-sensor, pair-wise path in every layer; mask a wrist camera&#x27;s 20 tokens; keep hidden units&#x27; futures as targets; deploy modes <code>lost_pad</code>, <code>lost_hand</code>, <code>lost_cam</code></td><td>Masked equals not passed; masked differs from blank; tactile loss averages over present and forced pads only</td><td>R3</td><td><span class="pill todo">Not started</span></td></tr>
 <tr><td>KV cache</td><td>History frames in the dataset (clamped at episode start, own proprio); history prefill in layers 0–22; time rotation; extra keys for action rows in both attention paths; deque in <code>FlexPiPolicy</code></td><td>0 past calls is bit-identical; 2 cached deploy calls equal one training forward (bf16 tolerance); a key at time 0 rotated by −1 equals the key computed at −1</td><td>R1, Rv1, R4</td><td><span class="pill todo">Not started</span></td></tr>
-<tr><td>Slots, UR5 + Wuji</td><td>Wuji slot table from its URDF; UR5 fills 6 of 7 arm slots</td><td>Same three slot checks as Sharpa, plus a pinch test with forward kinematics</td><td>R5</td><td><span class="pill todo">Not started</span></td></tr>
+<tr><td>Slots, UR5 + Wuji</td><td>Wuji slot table from its URDF (not on klone yet); UR5 fills 6 of 7 arm slots</td><td><code>check_hand_slots.py</code> (directions, limits) plus a pinch test with forward kinematics</td><td>R5</td><td><span class="pill todo">Not started</span></td></tr>
 </tbody></table></div>
 <p>Touch region embeddings and the 14 × 20 grid ship with the Sharpa slots; Bench2Dex uses only rows 0–1, so they are checked by the 54-D equality test.</p>
 <h2 id="data-work-and-smoke-tests">Data work and smoke tests</h2>
 <p>b2d3 needs no conversion: it is one embodiment, so it scatters into 96-D on the fly. Task 27 is the only dataset to convert.</p>
 <p><b>Data</b></p>
 <ul class="check">
-<li><input type="checkbox" disabled aria-label="not done"> b2d3: 96-D scatter config, and refit the pinned normalization stats in the new layout.</li>
+<li><input type="checkbox" disabled checked aria-label="done"> b2d3: 96-D scatter config, <code>configs/slots/iiwa7_sharpa_96.yaml</code>. No stats refit: normalization runs before the scatter, in the data&#x27;s own 54-D order.</li>
 <li><input type="checkbox" disabled aria-label="not done"> Task 27: convert to 96-D with the Wuji slot table (its <code>27_full</code> view and text embeddings exist), then copy to Tillicum.</li>
 <li><input type="checkbox" disabled aria-label="not done"> Mixing two embodiments in one run: per-dataset scatter, or the pre-converted task 27 data.</li>
 </ul>
@@ -285,6 +285,9 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <th>Item</th>
 <th>Note</th>
 </tr></thead><tbody>
+<tr><td>2026-12-07</td><td>Code (branch <code>prepretrain</code>, flex-pi_b2d3)</td><td>j tie, 96-D slots for iiwa7 + Sharpa, 34-D to 96-D warm start; configs <code>bench2dex_b2d3u_tacpair_full</code> (R0), <code>_vision_full</code> (Rv0), <code>_tacpair_full_mforce</code> (R2). 19 new tests pass</td></tr>
+<tr><td>2026-12-07</td><td>Finding: Sharpa signs</td><td>All 40 driven Sharpa joints already follow TouchWAM&#x27;s directions (forward kinematics on the URDF), so no sign flips</td></tr>
+<tr><td>2026-12-07</td><td>Finding: joint limits</td><td>Simulated hand joints overshoot their URDF limits under contact on up to 2.2% of frames (DIP up to π). The limits check bounds that share at 5% instead of using min and max</td></tr>
 <tr><td>2026-12-07</td><td>Plan</td><td>Forcing split into two experiments; every forcing rate set to 0.5</td></tr>
 <tr><td>2026-12-07</td><td>Architecture page</td><td>Settings for the j tie, slots, KV cache, both forcings and task 27; presets R0–R5, Rv0, Rv1 (commits 5fcbbb3, 4f0376b)</td></tr>
 </tbody></table></div>
