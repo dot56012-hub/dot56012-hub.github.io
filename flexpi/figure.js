@@ -12,7 +12,7 @@ const problem = m => { PROBLEMS.push(m); console.warn('[FlexFig] ' + m); };
 
 /* Blocks of the figure. A setting option or a config can mark any of them (badge + detail rows). */
 const BLOCKS = ['ctx','in_v','in_t','in_a','vae','inproj','tok_v','tok_t','tok_a','outer','joint','exp_v','exp_a','out_v','out_t','out_a'];
-const ANCHOR = {ctx:[928,18],in_v:[212,104],in_t:[200,250],in_a:[186,396],vae:[328,106],inproj:[328,404],tok_v:[474,98],tok_t:[474,238],
+const ANCHOR = {cache:[930,584],ctx:[928,18],in_v:[212,104],in_t:[200,250],in_a:[186,396],vae:[328,106],inproj:[328,404],tok_v:[474,98],tok_t:[474,238],
   tok_a:[474,398],outer:[930,108],joint:[812,482],exp_v:[764,500],exp_a:[930,500],out_v:[1104,120],out_t:[1104,266],out_a:[1104,404]};
 
 function checkMarks(m, where) {
@@ -82,10 +82,10 @@ setting({key:'slots', group:'Before pretraining', label:'Slots', default:'b2d',
     caption:'Unified slots: actions and proprio use a 96-D layout (FlexPi’s 34-D, then 24 TouchWAM hand slots per side, then 14 reserved), with unused dimensions masked out of the loss; touch pads are TouchWAM regions on a reserved 14 × 20 position grid, and only present regions make tokens.'}]});
 setting({key:'hist', group:'Before pretraining', label:'Past frames', default:0,
   options:[{value:0,label:'none'},{value:2,label:'KV cache, 2 calls',
-    caption:'KV cache: the action also reads the now-tokens of the two previous calls (0.8 s and 1.6 s back). Observed frames read only their own frame, so keys and values cached at deploy equal those the training prefill computes.'}]});
+    caption:'KV cache: the sequence is still now + 2 future frames. Beside it, the keys and values of the two previous calls’ now-tokens (0.8 s and 1.6 s back) sit in a cache that only the action reads, in layers 7–22. A past frame reads only its own frame, so its keys and values are the same whether it is current or past: deploy keeps them from earlier calls, training computes them from the loader’s past frames, and the two agree exactly.'}]});
 setting({key:'mforce', group:'Before pretraining', label:'Modality forcing', default:'off', disabledWhen:TOUCH_OFF,
-  options:[{value:'off',label:'off'},{value:'drop50',label:'touch missing in 50%', marks:{in_t:{tag:'touch drop 50%'}},
-    caption:'Modality forcing: in 50% of training samples the whole touch stream is missing. Its tokens are masked out (never blanked, since a blank pad means no contact) and it gets no loss, so one model also runs without touch.'}]});
+  options:[{value:'off',label:'off'},{value:'drop50',label:'touch input dropped in 50%', marks:{in_t:{tag:'touch drop 50%'}},
+    caption:'Modality forcing: in 50% of training samples the whole touch input is dropped. Its now-tokens are masked out (never blanked, since a blank pad means no contact), and its future is still denoised and takes its loss, predicted from vision. One model then also runs without touch.'}]});
 setting({key:'vforce', group:'Before pretraining', label:'View forcing', default:'off',
   options:[{value:'off',label:'off'},{value:'on',label:'pad, hand, wrist cams at 0.5', marks:{in_v:{tag:'view forcing'}, in_t:{tag:'view forcing'}},
     caption:'View forcing: in training, one random pad, one random hand’s pads and each wrist camera are each hidden with probability 0.5, drawn independently per sample. A hidden unit’s now-tokens are masked out and its future is still predicted from the other views. At deploy a lost pad or camera is masked the same way.'}]});
@@ -143,7 +143,7 @@ const adl = v => v.adapt === 'full' ? 'No LoRA: every weight of the video expert
   : 'LoRA r64 (α 64) on attention; base weights frozen' + (v.touch ? '; touch tokens use the vision adapter.' : '.');
 const AD = v => v.slots === 'unified' ? 96 : 54;          // action / proprio width
 const two = v => v.data === 'b2d3_27';                     // task 27 (UR5 + Wuji) in the training data
-const pastRow = v => v.hist ? [['Past (KV cache)', `now-tokens of the ${v.hist} previous calls, at RoPE time −1 and −2 (0.8 s and 1.6 s back). Each reads only its own frame; only the action reads them`]] : [];
+const pastRow = v => v.hist ? [['Past (KV cache)', `not in this sequence: the now-tokens of the ${v.hist} previous calls are kept as keys and values in a separate cache that only the action reads (see the KV cache block)`]] : [];
 
 /* ── Block details: one entry per clickable block ──────────────────────── */
 const DET = {
@@ -160,7 +160,7 @@ const DET = {
         : [['Resize','64×64 per pad (as good as 128 in the linear probe)'],['Encode','each pad through the VAE on its own'],['Order','L little … L thumb, R thumb … R little: hands mirrored, thumbs meet in the middle']]),
       ...(v.slots === 'unified' ? [['Regions','each pad is a TouchWAM region (side, finger, segment); the 10 fingertips use 10 of the 67 regions']] : []),
       ['Contact','about 10% of frames; one contact covers about 28% of a pad'],
-      ['Presence', v.mforce === 'drop50' ? 'the whole stream is missing in 50% of training samples: tokens masked out, no touch loss' : 'always present in training (p_present_pointmap 1.0)'],
+      ['Presence', v.mforce === 'drop50' ? 'the whole touch input is dropped in 50% of training samples: now-tokens masked out, future still predicted (cross_modal_predict_pointmap)' : 'always present in training (p_present_pointmap 1.0)'],
       ...(v.vforce === 'on' ? [['View forcing','one random pad is hidden with probability 0.5 and one random hand’s 5 pads with probability 0.5, independently: their now-tokens are masked out and their future is still predicted']] : [])]},
   in_a: v => ({t:'Action chunk', s:'a', rows:[['Length','32 steps (1.6 s at 20 Hz)'],
     ['Values', v.slots === 'unified'
@@ -177,25 +177,33 @@ const DET = {
   tok_v: v => ({t:'Vision tokens', s:'v', rows:[['Patchify','1×2×2 → 12×10 = 120 per latent frame (head 8×10, each wrist 4×5)'],...pastRow(v),['Now','first latent, kept clean: the anchor every stream can read'],['Future','2 latents, noised (shift 6) and denoised: the video-prediction loss'],['RoPE','3-D (time, row, column) on the 12×10 grid']]}),
   tok_t: v => !v.touch ? {t:'Touch tokens', s:'t', p:'None: touch is off.'} : {t:'Touch tokens', s:'t', rows:[
     ['Patchify', v.enc === 'composite' ? 'own pt_patch_embedding: 256×640 image → 8×20 = 160 per latent frame, more than the 120 vision tokens' : 'own pt_patch_embedding: 2×2 tokens per pad → 2×20 = 40 per latent frame'],
-    ['Total', (n => `${3 + (v.hist || 0)} × ${n} = ${(3 + (v.hist || 0)) * n} (${v.hist ? v.hist + ' past + ' : ''}now + 2 future)`)(v.enc === 'composite' ? 160 : 40)],
+    ['Total', (n => `3 × ${n} = ${3 * n} (now + 2 future)`)(v.enc === 'composite' ? 160 : 40)],
     ...pastRow(v),
     ['Embeddings', !v.emb ? 'none' : v.slots === 'unified' ? 'one learned modality vector, a region embedding (side + finger + segment) and a vector per 2×2 cell' : 'one learned modality vector, plus a learned vector per grid cell'],
     ['RoPE', (v.rope === 'shared' ? 'grid starting at (0, 0): touch tokens reuse the row and column positions of camera tokens' : 'own grid from (0, 0); vision ↔ touch pairs rotate by time only in layers 7–22, so touch has no fake camera geometry')
       + (v.slots === 'unified' ? '. The grid is reserved at 14 × 20 for all 67 regions; the fingertips keep rows 0–1, so their positions do not change' : '')]]},
+  cache: v => ({t:'KV cache across calls', s:'x', p:'Two earlier frames that the action can look back at. They are not tokens of the sequence: nothing is noised or denoised there and nothing takes a loss.',
+    rows:[['Holds','for each of the 2 previous calls, the keys and values of its now-tokens (120 vision' + (v.touch ? ' + 40 touch' : '') + ') in each joint layer 7–22'],
+      ['Who reads it','only the action tokens: in layers 7–22 the action attends to [cache ‖ current sequence ‖ action]. Vision and touch rows never read it'],
+      ['Time','a key is computed at RoPE time 0 when its call is "now", then rotated to −1 / −2 when read (0.8 s / 1.6 s back)'],
+      ['Why exact','a frame attends only to itself, the text and its own proprio, so its keys and values are the same whether it is current or past'],
+      ['Training','the loader returns the cameras' + (v.touch ? ', touch' : '') + ' and proprio 16 and 32 steps back (the first frame repeats at an episode start); each runs the deploy prefill with gradients'],
+      ['Deploy','each call keeps its prefill (kv_entry) in a 2-entry queue, cleared at reset; on the first calls the oldest entry repeats. Execution horizon 16 = one step back'],
+      ['Cost','the action reads 320 more keys per joint layer at deploy; no extra prefill']]}),
   tok_a: v => ({t:'Action tokens', s:'a', rows:[['Count','32, one per step'],['Noise','flow matching, shift 1'],['Mask','full attention within the chunk']]}),
   outer: v => ({t:'Outer layers 0–6 and 23–29', s:'x', p:'14 of 30 layers (HBridge, bottom and top ratio 0.25). Each stream attends only to itself: vision to vision, touch to touch, action to action. Text and proprio still enter through cross-attention.', rows:[]}),
   joint: v => ({t:'Joint layers 7–22', s:'x', p:'16 layers with one masked attention over every stream. Each expert keeps its own weights; they share the attention (24 heads × 128).',
     rows:[...(v.touch ? [['Vision ↔ touch', (v.vra ? 'both directions' : 'touch reads vision; vision never reads touch') + '; ' + (v.rope === 'pair' ? 'time-only RoPE for these pairs' : 'shared RoPE grid, touch on camera cells')]] : []),
       ['Action reads','the now-tokens of ' + (v.touch ? 'vision and touch' : 'vision') + (v.hist ? ', and those of the 2 previous calls' : '') + '; future tokens only when j_v' + (v.touch ? ' / j_p' : '') + ' = 1' + (v.touch && v.jtie ? ' (j_p = j_v)' : '')],
       ...(v.hist ? [['Past tokens','read only their own frame (vision ⇄ touch of the same instant). Current-frame tokens never read them, so a frame’s keys and values are the same whether it is current or past, and the cache across calls is exact']] : []),
-      ...(v.mforce === 'drop50' || v.vforce === 'on' ? [['Missing or hidden','per sample, the tokens of a missing stream or a hidden pad or camera are cut from every row and column of the mask, in every layer']] : []),
+      ...(v.mforce === 'drop50' || v.vforce === 'on' ? [['Dropped or hidden','per sample, the now-tokens of a dropped stream or a hidden pad or camera are cut from every row and column of the mask, in every layer (each keeps only its own diagonal); their future tokens stay and are predicted from the rest']] : []),
       ['Nobody reads','the action tokens']]}),
   exp_v: v => ({t:'Video expert', s:'v', rows:[['Model','Wan2.2-TI2V-5B DiT: 30 layers, d 3072, FFN 14336'],['Tokens', v.touch ? 'vision and touch, through the same weights (touch keeps its own patch embedding and head)' : 'vision'],['Training', adl(v)],['Init','FlexPi pretrain, flexpi-pretrain-rgb-preview (step 270k)']]}),
   exp_a: v => ({t:'Action expert', s:'a', rows:[['Model','ActionDiT: 30 layers, d 1024, FFN 4096'],['Attention','24 heads × 128, the same layout as the video expert, so the two share one attention'],['Training','always fully trained, with the proprio encoder' + (v.touch ? ' and the touch patch embedding and head' : '')]]}),
   out_v: v => ({t:'Future video', s:'v', rows:[['Head','video head → flow velocity for the 2 future latents'],['Loss','flow matching, weight 1, on every training sample'],
     ...(v.vforce === 'on' ? [['Hidden camera','the future of a hidden wrist camera stays a target, predicted from the other views']] : []),['Deploy','not generated']]}),
   out_t: v => !v.touch ? {t:'Future touch', s:'t', p:'Touch is off.'} : {t:'Future touch', s:'t', rows:[['Head','pt_head → flow velocity for the 2 future touch latents'],
-    ['Loss', 'flow matching, weight 1 (lambda_tactile), ' + (v.mforce === 'drop50' ? 'except when the touch stream is missing (50%)' : 'on every training sample')],
+    ['Loss', 'flow matching, weight 1 (lambda_tactile), on every training sample' + (v.mforce === 'drop50' ? ', including the 50% whose touch input is dropped: there the future touch is predicted from vision' : '')],
     ...(v.vforce === 'on' ? [['Hidden pad','the future of a hidden pad stays a target, predicted from the other pads and vision']] : []),['Deploy','not generated']]},
   out_a: v => ({t:'Action chunk out', s:'a', rows:[['Output', v.slots === 'unified' ? '32 × 96 slots; the filled ones are de-normalized and added to qpos_t' : '32 × 54 joint deltas, de-normalized and added to qpos_t'],['Deploy','10 flow steps; the first 16 actions (0.8 s) run, then the policy is queried again'],
     ['Loss', 'flow matching, weight 1' + (v.slots === 'unified' ? ', averaged over the filled slots only' : '')]]})
@@ -258,7 +266,7 @@ function draw() {
   // tokens: [past (KV cache)…] now, +0.8 s, +1.6 s, all inside x 348–474
   const toks = (k, sk, tpf, id) => {
     const h = Math.round(tpf * .35), top = mid(k) - 6 - h / 2, P = v.hist || 0; let q = T(348, top - 7, `${tpf} tok / frame`);
-    if (!P) ['now','+0.8 s','+1.6 s'].forEach((lab, i) => { const x = 348 + i * 45, f = i > 0; q += `<rect x="${x}" y="${top}" width="36" height="${h}" rx="2" class="tk${f && dep ? ' gone' : ''}" style="fill:url(#${f ? 'hatch' : 'grid'}-${sk})"/>` + T(x + 18, top + h + 15, lab, 'sub', 'middle'); });
+    if (true) ['now','+0.8 s','+1.6 s'].forEach((lab, i) => { const x = 348 + i * 45, f = i > 0; q += `<rect x="${x}" y="${top}" width="36" height="${h}" rx="2" class="tk${f && dep ? ' gone' : ''}" style="fill:url(#${f ? 'hatch' : 'grid'}-${sk})"/>` + T(x + 18, top + h + 15, lab, 'sub', 'middle'); });
     else {
       const n = P + 3, w = 20, gap = (126 - n * w) / (n - 1), X = i => 348 + i * (w + gap);
       for (let i = 0; i < n; i++) {
@@ -284,7 +292,7 @@ function draw() {
       + blk('joint', sk, R(606,Y[k],206,H[k],'strip') + T(709,m + 5,mtext,'sub','middle'))
       + blk('outer', sk, R(834,Y[k],96,H[k],'box') + T(882,m + (tg ? -4 : 5),name,'lbl','middle') + (tg ? T(882,Y[k] + H[k] - 12,tg,'tag','middle') : ''));
   };
-  const lt = v.hist ? (dep ? 'now prefilled · past cached' : 'past + now + future') : (dep ? 'prefilled once' : 'now + future');
+  const lt = dep ? 'prefilled once' : 'now + future';
   o += lane('v','v','vision',1, lt);
   o += lane('t','t','touch',tch, lt);
   o += lane('a','a','action',1, dep ? '10 flow steps' : 'flow matching');
@@ -297,8 +305,8 @@ function draw() {
   o += `<path d="M790 ${Y.v + H.v + 2}V${Y.a - 4}" class="halo"/>` + W(790,Y.v + H.v + 2,790,Y.a - 4,'v',true);
   if (tch) o += W(804,Y.t + H.t + 2,804,Y.a - 4,'t',true);
   const fut = [jv && 'vision', jp && 'touch'].filter(Boolean);
-  o += T(612,372, v.hist ? 'action reads past + now tokens' : 'action reads now-tokens','lbl2')
-    + T(612,388, dep ? (v.hist ? 'from the KV cache, kept across calls' : 'from the KV cache') : fut.length ? '+ future ' + fut.join(' & ') : 'only (deploy regime)');
+  o += T(612,372, v.hist ? 'action reads now + cache' : 'action reads now-tokens','lbl2')
+    + T(612,388, dep ? 'from the prefill' : fut.length ? '+ future ' + fut.join(' & ') : 'only (deploy regime)');
   // experts
   o += blk('exp_v','v', R(494,500,270,50,'box') + `<rect x="504" y="510" width="8" height="${tch ? 15 : 30}" style="fill:var(--vis)"/>` + (tch ? '<rect x="504" y="525" width="8" height="15" style="fill:var(--tac)"/>' : '')
     + T(522,521,'Video expert · Wan2.2-TI2V-5B','lbl') + T(522,539,'d 3072 · ' + ads(v)));
@@ -307,6 +315,23 @@ function draw() {
   o += blk('out_v','v', R(952,Y.v + 14,152,72,'box') + T(966,Y.v + 38,'future video','lbl') + T(966,Y.v + 56,'video head') + T(966,Y.v + 72, dep ? 'not generated' : 'flow loss, always'), dep);
   o += blk('out_t','t', R(952,Y.t + 14,152,72, tch ? 'box' : 'ghost') + T(966,Y.t + 38,'future touch','lbl') + T(966,Y.t + 56, tch ? 'pt_head' : 'touch off') + T(966,Y.t + 72, tch ? (dep ? 'not generated' : 'flow loss, always') : ''), dep || !tch);
   o += blk('out_a','a', R(952,Y.a + 6,152,64,'box') + T(966,Y.a + 30,'action chunk','lbl') + T(966,Y.a + 48,`32 × ${ad} · run 16`) + T(966,Y.a + 64, dep ? '0.8 s, then re-query' : 'flow loss'));
+  // KV cache across calls: a store beside the sequence, read only by the action
+  fig.setAttribute('viewBox', `0 0 1120 ${v.hist ? 704 : 566}`);
+  if (v.hist) {
+    g = R(238,584,692,112,'jbg',10) + T(254,606,'KV cache across calls','lbl') + T(254,624,'not in the sequence:') + T(254,640,'no noise, no loss')
+      + T(254,656,'K,V of past now-tokens,') + T(254,672,'layers 7–22 only') + T(254,688, dep ? 'kept from earlier calls' : 'from the loader’s past');
+    const entry = (x, lab, sub, now) => {
+      let q = R(x,594,128,94,'box',6, now ? 'stroke-dasharray:4 3' : '') + T(x + 64,612,lab,'lbl2','middle');
+      q += `<rect x="${x+12}" y="622" width="${tch ? 70 : 104}" height="22" rx="2" class="tk" style="fill:url(#grid-v)${now ? ';opacity:.45' : ''}"/>`;
+      if (tch) q += `<rect x="${x+88}" y="622" width="28" height="22" rx="2" class="tk" style="fill:url(#grid-t)${now ? ';opacity:.45' : ''}"/>`;
+      return q + T(x + 64,662,sub,'sub','middle') + T(x + 64,678, tch ? '120 vis + 40 tac' : '120 vis','sub','middle');
+    };
+    g += entry(470,'t−2 · 1.6 s ago','RoPE time −2') + entry(612,'t−1 · 0.8 s ago','RoPE time −1') + entry(770,'t · this call','kept for 2 calls',1);
+    g += `<path d="M742 640H766" class="wire w-x" marker-end="url(#ah-x)"/>`;
+    o += blk('cache','x', g);
+    o += `<path d="M769 586V${Y.a + H.a + 4}" class="halo"/>` + W(769,586,769,Y.a + H.a + 4,'x',true)
+      + T(872,574,'read by the action only','sub','middle');
+  }
   // badges from settings and configs in configs/
   for (const [b, list] of Object.entries(marks())) {
     let [x, y] = ANCHOR[b];
@@ -363,7 +388,7 @@ function details() {
   for (const m of marks()[st.sel] || []) { if (m.rows && m.rows.length) rows.push(...m.rows); else if (m.src) rows.push(m.src); }
   $('det').innerHTML = `<h2><span class="kind s-${d.s}"></span>${esc(d.t)}</h2>` + (d.p ? `<p>${esc(d.p)}</p>` : '') + (rows.length ? `<dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : '');
 }
-const ROWS = [['pv','vision','past','v'],['fv','vision','now','v'],['rv','vision','future','v'],['pt','touch','past','t'],['ft','touch','now','t'],['rt','touch','future','t'],['a','action','','a']];
+const ROWS = [['pv','vision','cached past','v'],['fv','vision','now','v'],['rv','vision','future','v'],['pt','touch','cached past','t'],['ft','touch','now','t'],['rt','touch','future','t'],['a','action','','a']];
 const sl = x => x === 'a' ? 'a' : x[1];
 const past = x => x === 'pv' || x === 'pt';
 function can(r, c) {

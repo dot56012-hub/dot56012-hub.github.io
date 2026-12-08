@@ -51,8 +51,8 @@ Two presets can't have identical settings: the page can only select one of them.
 | `adapt` | `'shared'` (one LoRA r64), `'split'` (LoRA r64 per stream; touch only), **`'full'`** (full fine-tune) |
 | `jtie` | **`false`** (j_v and j_p drawn independently), `true` (j_p tied to j_v) |
 | `slots` | **`'b2d'`** (54-D joints, 10 pads), `'unified'` (96-D action and proprio slots, TouchWAM touch regions on a reserved 14 × 20 grid) |
-| `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls) |
-| `mforce` | **`'off'`**, `'drop50'` (modality forcing: the whole touch stream missing in 50% of samples) |
+| `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls, kept as keys and values beside the sequence; the figure draws them as a separate store) |
+| `mforce` | **`'off'`**, `'drop50'` (modality forcing: the whole touch input dropped in 50% of samples; its future is still predicted from vision) |
 | `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads and each wrist camera hidden with probability 0.5 each, drawn independently; a hidden unit's future is still predicted) |
 | `data` | **`'b2d3'`** (iiwa7 + Sharpa), `'b2d3_27'` (adds task 27, UR5 + Wuji; needs `slots: 'unified'`) |
 

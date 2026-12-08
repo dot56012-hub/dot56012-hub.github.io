@@ -23,7 +23,6 @@ FlexFig.load([
   'tacpair_full',
   'videoclean',
   // planned before pretraining (2026-12-07)
-  'rv0_vision',
   'r0_base',
   'r1_cache',
   'r2_mforce',

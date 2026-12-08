@@ -2,9 +2,9 @@
 FlexFig.config({
   id: 'r3_vforce',
   name: 'R3 + view forcing',
-  settings: {touch: true, enc: 'per_sensor', rope: 'pair', emb: true, vra: true, adapt: 'full', jtie: true, slots: 'unified', vforce: 'on'},
+  settings: {touch: true, enc: 'per_sensor', rope: 'pair', emb: true, vra: true, adapt: 'full', jtie: true, slots: 'b2d', vforce: 'on'},
   results: {text: 'planned, priority 1'},
   control: 'r0_base',
   note: 'Evaluate with all inputs, one pad lost, the right hand’s pads lost and one wrist camera lost, against R0 under the same losses. Also score the predicted future of a hidden pad against copying its last frame.',
-  cfg: 'bench2dex_b2d3u_tacpair_full_vforce.yaml'
+  cfg: 'bench2dex_b2d3_r3_vforce.yaml'
 });
