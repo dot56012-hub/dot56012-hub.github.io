@@ -48,8 +48,16 @@ Two presets can't have identical settings: the page can only select one of them.
 | `emb` | `false`, **`true`** (modality + cell embeddings) |
 | `vra` | **`true`**, `false` (vision reads touch; `false` is VideoClean) |
 | `adapt` | `'shared'` (one LoRA r64), `'split'` (LoRA r64 per stream; touch only), **`'full'`** (full fine-tune) |
+| `jtie` | **`false`** (j_v and j_p drawn independently), `true` (j_p tied to j_v) |
+| `slots` | **`'b2d'`** (54-D joints, 10 pads), `'unified'` (96-D action and proprio slots, TouchWAM touch regions on a reserved 14 × 20 grid) |
+| `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls) |
+| `mforce` | **`'off'`**, `'drop10'` (modality forcing: the whole touch stream missing in 10% of samples) |
+| `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads or one wrist camera hidden; its future is still predicted) |
+| `data` | **`'b2d3'`** (iiwa7 + Sharpa), `'b2d3_27'` (adds task 27, UR5 + Wuji; needs `slots: 'unified'`) |
 
-`enc`, `rope`, `emb` and `vra` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
+`enc`, `rope`, `emb`, `vra`, `jtie` and `mforce` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
+
+The presets `r0_base` … `r5_two_hands`, `rv0_vision` and `rv1_vision_cache` are planned runs (added 2026-12-07) with `results: {text: 'planned, …'}`. When a run finishes, replace that with its `sr`, `lscr` and `env`.
 
 ## Add a setting
 
@@ -85,7 +93,7 @@ Block ids:
 
 Badges and detail rows cover most new methods. Edit `figure.js` if a setting has to change the drawing itself, for example a new stream lane, a different token count or a new arrow, or if it changes the attention mask:
 
-- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas.
+- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas. With `hist` on, the token blocks get extra "past" columns.
 - `DET` holds the details text for each block.
 - `can(row, col)` is the attention-mask rule behind "Who reads whom".
 - The built-in settings are the `setting({...})` calls near the top.

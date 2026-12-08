@@ -12,7 +12,7 @@ FlexFig.study({
   refs: [                         // baselines shown next to every result
     {name: 'GR00T N1.7 tactile (released checkpoint, our eval)', sr: [10, 9, 2], lscr: .440, env: 'old'}
   ],
-  about: 'All runs start from the same pretrained FlexPi checkpoint and train for 20k steps at global batch 64 on Bench2Dex tasks 26, 32 and 73 together, with the same three cameras. They are evaluated on the same 50 scenes per task. Click a column name to load that preset.'
+  about: 'All runs start from the same pretrained FlexPi checkpoint and train on Bench2Dex tasks 26, 32 and 73 together, with the same three cameras, and are evaluated on the same 50 scenes per task. The runs up to VideoClean train for 20k steps at global batch 64 (6.3 epochs). The planned runs R0–R5 and Rv0–Rv1 (added 2026-12-07, to finish before pretraining) train for 10 epochs (31,930 steps at global batch 64), so compare them with each other, not with the earlier runs. Click a column name to load that preset.'
 });
 
 FlexFig.load([
@@ -21,5 +21,14 @@ FlexFig.load([
   'tacpair_base',
   'vision_full',
   'tacpair_full',
-  'videoclean'
+  'videoclean',
+  // planned before pretraining (2026-12-07)
+  'rv0_vision',
+  'r0_base',
+  'r1_cache',
+  'r2_mforce',
+  'r3_vforce',
+  'r4_recipe',
+  'rv1_vision_cache',
+  'r5_two_hands'
 ]);
