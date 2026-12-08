@@ -84,11 +84,11 @@ setting({key:'hist', group:'Before pretraining', label:'Past frames', default:0,
   options:[{value:0,label:'none'},{value:2,label:'KV cache, 2 calls',
     caption:'KV cache: the action also reads the now-tokens of the two previous calls (0.8 s and 1.6 s back). Observed frames read only their own frame, so keys and values cached at deploy equal those the training prefill computes.'}]});
 setting({key:'mforce', group:'Before pretraining', label:'Modality forcing', default:'off', disabledWhen:TOUCH_OFF,
-  options:[{value:'off',label:'off'},{value:'drop10',label:'touch missing in 10%', marks:{in_t:{tag:'touch drop 10%'}},
-    caption:'Modality forcing: in 10% of training samples the whole touch stream is missing. Its tokens are masked out (never blanked, since a blank pad means no contact) and it gets no loss, so one model also runs without touch.'}]});
+  options:[{value:'off',label:'off'},{value:'drop50',label:'touch missing in 50%', marks:{in_t:{tag:'touch drop 50%'}},
+    caption:'Modality forcing: in 50% of training samples the whole touch stream is missing. Its tokens are masked out (never blanked, since a blank pad means no contact) and it gets no loss, so one model also runs without touch.'}]});
 setting({key:'vforce', group:'Before pretraining', label:'View forcing', default:'off',
-  options:[{value:'off',label:'off'},{value:'on',label:'hide one pad, hand or wrist cam', marks:{in_v:{tag:'view forcing'}, in_t:{tag:'view forcing'}},
-    caption:'View forcing: in training, one pad (10% of samples), one hand’s pads (5%) or one wrist camera (5% each) is hidden. Its now-tokens are masked out and its future is still predicted from the other views. At deploy a lost pad or camera is masked the same way.'}]});
+  options:[{value:'off',label:'off'},{value:'on',label:'pad, hand, wrist cams at 0.5', marks:{in_v:{tag:'view forcing'}, in_t:{tag:'view forcing'}},
+    caption:'View forcing: in training, one random pad, one random hand’s pads and each wrist camera are each hidden with probability 0.5, drawn independently per sample. A hidden unit’s now-tokens are masked out and its future is still predicted from the other views. At deploy a lost pad or camera is masked the same way.'}]});
 setting({key:'data', group:'Before pretraining', label:'Embodiments', default:'b2d3',
   options:[{value:'b2d3',label:'iiwa7 + Sharpa'},{value:'b2d3_27',label:'+ UR5 + Wuji (task 27)', disabledWhen:s => s.slots !== 'unified', fallback:'b2d3',
     marks:{in_a:{tag:'+ task 27'}},
@@ -153,15 +153,15 @@ const DET = {
     ...(v.hist ? [['Past frames','each past frame is prefilled with the proprio of its own time, as it was when that frame was the current one']] : [])]}),
   in_v: v => ({t:'Cameras', s:'v', rows:[['Views','stereo-left head camera and both wrist cameras (also given to GR00T)'],['Sizes','480×640 → head 256×320, wrists 128×160'],['Composite','T-shape 384×320 (tshape_384x320)'],['Window','33 frames at 20 Hz; video keeps every 4th, so 9 frames over 1.6 s'],
     ...(v.hist ? [['Past','the current frames of the previous 2 calls (16 and 32 steps back), each encoded on its own like the current frame; at an episode start the first frame is repeated']] : []),
-    ...(v.vforce === 'on' ? [['View forcing','each wrist camera is hidden in 5% of training samples: its tile is blanked before the VAE and its tokens are masked out. The head camera is always present']] : [])]}),
+    ...(v.vforce === 'on' ? [['View forcing','each wrist camera is hidden with probability 0.5 per training sample, independently: its tile is blanked before the VAE and its tokens are masked out. The head camera is always present']] : [])]}),
   in_t: v => !v.touch ? {t:'Touch input', s:'t', p:'Touch is off: no touch tokens and no touch loss (p_present_pointmap = 0).'} :
     {t:'Fingertip touch', s:'t', rows:[['Sensors', two(v) ? '10 fingertip pads per robot (Sharpa on iiwa7, Wuji on UR5), 5 per hand' : '10 Sharpa elastomer pads, 5 per hand'],['Raw','240×240 tacmap per pad, 20 Hz'],
       ...(v.enc === 'composite' ? [['Resize','128×128 per pad'],['Encode','tiled 2×5 (row 1 left hand, row 2 right; thumb → little) into one 256×640 image, one VAE pass']]
         : [['Resize','64×64 per pad (as good as 128 in the linear probe)'],['Encode','each pad through the VAE on its own'],['Order','L little … L thumb, R thumb … R little: hands mirrored, thumbs meet in the middle']]),
       ...(v.slots === 'unified' ? [['Regions','each pad is a TouchWAM region (side, finger, segment); the 10 fingertips use 10 of the 67 regions']] : []),
       ['Contact','about 10% of frames; one contact covers about 28% of a pad'],
-      ['Presence', v.mforce === 'drop10' ? 'the whole stream is missing in 10% of training samples: tokens masked out, no touch loss' : 'always present in training (p_present_pointmap 1.0)'],
-      ...(v.vforce === 'on' ? [['View forcing','one pad is hidden in 10% of training samples and one hand’s 5 pads in 5%: their now-tokens are masked out and their future is still predicted']] : [])]},
+      ['Presence', v.mforce === 'drop50' ? 'the whole stream is missing in 50% of training samples: tokens masked out, no touch loss' : 'always present in training (p_present_pointmap 1.0)'],
+      ...(v.vforce === 'on' ? [['View forcing','one random pad is hidden with probability 0.5 and one random hand’s 5 pads with probability 0.5, independently: their now-tokens are masked out and their future is still predicted']] : [])]},
   in_a: v => ({t:'Action chunk', s:'a', rows:[['Length','32 steps (1.6 s at 20 Hz)'],
     ['Values', v.slots === 'unified'
       ? '96-D slots: dims 0–33 are FlexPi’s layout (iiwa7 joints in its 7 + 7 joint slots), then 24 hand slots per side (Sharpa fills 20) and 14 reserved; unused slots are zero and left out of the loss. Deltas from qpos_t'
@@ -188,14 +188,14 @@ const DET = {
     rows:[...(v.touch ? [['Vision ↔ touch', (v.vra ? 'both directions' : 'touch reads vision; vision never reads touch') + '; ' + (v.rope === 'pair' ? 'time-only RoPE for these pairs' : 'shared RoPE grid, touch on camera cells')]] : []),
       ['Action reads','the now-tokens of ' + (v.touch ? 'vision and touch' : 'vision') + (v.hist ? ', and those of the 2 previous calls' : '') + '; future tokens only when j_v' + (v.touch ? ' / j_p' : '') + ' = 1' + (v.touch && v.jtie ? ' (j_p = j_v)' : '')],
       ...(v.hist ? [['Past tokens','read only their own frame (vision ⇄ touch of the same instant). Current-frame tokens never read them, so a frame’s keys and values are the same whether it is current or past, and the cache across calls is exact']] : []),
-      ...(v.mforce === 'drop10' || v.vforce === 'on' ? [['Missing or hidden','per sample, the tokens of a missing stream or a hidden pad or camera are cut from every row and column of the mask, in every layer']] : []),
+      ...(v.mforce === 'drop50' || v.vforce === 'on' ? [['Missing or hidden','per sample, the tokens of a missing stream or a hidden pad or camera are cut from every row and column of the mask, in every layer']] : []),
       ['Nobody reads','the action tokens']]}),
   exp_v: v => ({t:'Video expert', s:'v', rows:[['Model','Wan2.2-TI2V-5B DiT: 30 layers, d 3072, FFN 14336'],['Tokens', v.touch ? 'vision and touch, through the same weights (touch keeps its own patch embedding and head)' : 'vision'],['Training', adl(v)],['Init','FlexPi pretrain, flexpi-pretrain-rgb-preview (step 270k)']]}),
   exp_a: v => ({t:'Action expert', s:'a', rows:[['Model','ActionDiT: 30 layers, d 1024, FFN 4096'],['Attention','24 heads × 128, the same layout as the video expert, so the two share one attention'],['Training','always fully trained, with the proprio encoder' + (v.touch ? ' and the touch patch embedding and head' : '')]]}),
   out_v: v => ({t:'Future video', s:'v', rows:[['Head','video head → flow velocity for the 2 future latents'],['Loss','flow matching, weight 1, on every training sample'],
     ...(v.vforce === 'on' ? [['Hidden camera','the future of a hidden wrist camera stays a target, predicted from the other views']] : []),['Deploy','not generated']]}),
   out_t: v => !v.touch ? {t:'Future touch', s:'t', p:'Touch is off.'} : {t:'Future touch', s:'t', rows:[['Head','pt_head → flow velocity for the 2 future touch latents'],
-    ['Loss', 'flow matching, weight 1 (lambda_tactile), ' + (v.mforce === 'drop10' ? 'except when the touch stream is missing (10%)' : 'on every training sample')],
+    ['Loss', 'flow matching, weight 1 (lambda_tactile), ' + (v.mforce === 'drop50' ? 'except when the touch stream is missing (50%)' : 'on every training sample')],
     ...(v.vforce === 'on' ? [['Hidden pad','the future of a hidden pad stays a target, predicted from the other pads and vision']] : []),['Deploy','not generated']]},
   out_a: v => ({t:'Action chunk out', s:'a', rows:[['Output', v.slots === 'unified' ? '32 × 96 slots; the filled ones are de-normalized and added to qpos_t' : '32 × 54 joint deltas, de-normalized and added to qpos_t'],['Deploy','10 flow steps; the first 16 actions (0.8 s) run, then the policy is queried again'],
     ['Loss', 'flow matching, weight 1' + (v.slots === 'unified' ? ', averaged over the filled slots only' : '')]]})
@@ -389,7 +389,7 @@ function mask() {
   if (st.band === 'joint' && !dep && st.touch && st.jv !== jpOf(st)) m += ' Because j_v ≠ j_p, future vision and future touch cannot read each other in this sample.';
   if (st.band === 'joint' && st.touch && !st.vra) m += ' Vision tokens never read touch tokens.';
   if (st.hist) m += ' Past rows stand for the cached frames of earlier calls: each reads only its own frame (one block per frame), and only the action reads them.';
-  if (st.mforce === 'drop10' || st.vforce === 'on') m += ' Missing or hidden tokens (forcing) are cut from rows and columns per sample; this grid shows a sample with everything present.';
+  if (st.mforce === 'drop50' || st.vforce === 'on') m += ' Missing or hidden tokens (forcing) are cut from rows and columns per sample; this grid shows a sample with everything present.';
   $('mcap').textContent = m;
 }
 function table() {

@@ -51,8 +51,8 @@ Two presets can't have identical settings: the page can only select one of them.
 | `jtie` | **`false`** (j_v and j_p drawn independently), `true` (j_p tied to j_v) |
 | `slots` | **`'b2d'`** (54-D joints, 10 pads), `'unified'` (96-D action and proprio slots, TouchWAM touch regions on a reserved 14 × 20 grid) |
 | `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls) |
-| `mforce` | **`'off'`**, `'drop10'` (modality forcing: the whole touch stream missing in 10% of samples) |
-| `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads or one wrist camera hidden; its future is still predicted) |
+| `mforce` | **`'off'`**, `'drop50'` (modality forcing: the whole touch stream missing in 50% of samples) |
+| `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads and each wrist camera hidden with probability 0.5 each, drawn independently; a hidden unit's future is still predicted) |
 | `data` | **`'b2d3'`** (iiwa7 + Sharpa), `'b2d3_27'` (adds task 27, UR5 + Wuji; needs `slots: 'unified'`) |
 
 `enc`, `rope`, `emb`, `vra`, `jtie` and `mforce` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
