@@ -76,23 +76,27 @@ setting({key:'jp', group:'Training and inference', label:'j_p (action reads futu
   options:[{value:true,label:'1'},{value:false,label:'0'}]});
 setting({key:'jtie', group:'Training and inference', label:'j flags', default:false, disabledWhen:TOUCH_OFF,
   options:[{value:false,label:'drawn independently'},{value:true,label:'j_p tied to j_v'}]});
-// Planned before pretraining (2026-12-07): unified slots, a KV cache across calls, modality forcing and view forcing.
-setting({key:'slots', group:'Before pretraining', label:'Slots', default:'b2d',
-  options:[{value:'b2d',label:'54-D joints, 10 pads'},{value:'unified',label:'96-D + 67 touch regions',
-    caption:'Unified slots: actions and proprio use a 96-D layout (FlexPi’s 34-D, then 24 TouchWAM hand slots per side, then 14 reserved), with unused dimensions masked out of the loss; touch pads are TouchWAM regions on a reserved 14 × 20 position grid, and only present regions make tokens.'}]});
+// Before pretraining (step A, 2026-12-07 to 12-09): the pretraining format, a KV cache across calls, modality forcing,
+// view forcing and a run without proprio.
+setting({key:'slots', group:'Before pretraining', label:'Action format', default:'b2d',
+  options:[{value:'b2d',label:'54-D joints'},{value:'u56',label:'56-D slots + robot vector', marks:{ctx:{tag:'robot vector'}},
+    caption:'Pretraining format (2026-12-08): actions and proprio use one 56-D joint layout for every robot: grippers 0–1, left arm 2–8, right arm 9–15, left hand 16–35, right hand 36–55 (20 slots per hand). Bench2Dex fills 54 channels and pads the grippers (zero in and out, no loss). The pretrain’s channels 18–33 (grippers, then 7 arm joints per side) warm-start channels 0–15. A learned vector per robot (iiwa7 + Sharpa, YAM + grippers, arm + AgiBot hand), zero-initialized, is added to the proprio token. Touch uses the hand row of a two-row pad layout, so Bench2Dex keeps its 40 touch tokens at the same positions. TouchWAM’s 96-D slots and 67 regions are parked.'}]});
 setting({key:'hist', group:'Before pretraining', label:'Past frames', default:0,
   options:[{value:0,label:'none'},{value:2,label:'KV cache, 2 calls',
     caption:'KV cache: the sequence is still now + 2 future frames. Beside it, the keys and values of the two previous calls’ now-tokens (0.8 s and 1.6 s back) sit in a cache that only the action reads, in layers 7–22. A past frame reads only its own frame, so its keys and values are the same whether it is current or past: deploy keeps them from earlier calls, training computes them from the loader’s past frames, and the two agree exactly.'}]});
 setting({key:'mforce', group:'Before pretraining', label:'Modality forcing', default:'off', disabledWhen:TOUCH_OFF,
-  options:[{value:'off',label:'off'},{value:'drop50',label:'touch input dropped in 50%', marks:{in_t:{tag:'touch drop 50%'}},
+  options:[{value:'off',label:'off'},{value:'drop50',label:'touch input dropped in 50%', marks:{in_t:{tag:'drop 50%'}},
     caption:'Modality forcing: in 50% of training samples the whole touch input is dropped. Its now-tokens are masked out (never blanked, since a blank pad means no contact), and its future is still denoised and takes its loss, predicted from vision. One model then also runs without touch.'}]});
 setting({key:'vforce', group:'Before pretraining', label:'View forcing', default:'off',
   options:[{value:'off',label:'off'},{value:'on',label:'pad, hand, wrist cams at 0.5', marks:{in_v:{tag:'view forcing'}, in_t:{tag:'view forcing'}},
     caption:'View forcing: in training, one random pad, one random hand’s pads and each wrist camera are each hidden with probability 0.5, drawn independently per sample. A hidden unit’s now-tokens are masked out and its future is still predicted from the other views. At deploy a lost pad or camera is masked the same way.'}]});
+setting({key:'prop', group:'Before pretraining', label:'Proprio input', default:'on',
+  options:[{value:'on',label:'on'},{value:'off',label:'off (blanked)', marks:{ctx:{tag:'no proprio'}},
+    caption:'No proprio (R0np, 2026-12-09): proprio_dropout 1.0 zeroes the proprio token in training, validation and deploy. The token keeps its slot, so the sequence is the same as with proprio, and it still carries the robot vector. Actions stay deltas from the joint state: the controller adds the live qpos when decoding, but the network never sees it.'}]});
 setting({key:'data', group:'Before pretraining', label:'Embodiments', default:'b2d3',
-  options:[{value:'b2d3',label:'iiwa7 + Sharpa'},{value:'b2d3_27',label:'+ UR5 + Wuji (task 27)', disabledWhen:s => s.slots !== 'unified', fallback:'b2d3',
+  options:[{value:'b2d3',label:'iiwa7 + Sharpa'},{value:'b2d3_27',label:'+ UR5 + Wuji (task 27)', disabledWhen:s => s.slots !== 'u56', fallback:'b2d3',
     marks:{in_a:{tag:'+ task 27'}},
-    caption:'Two embodiments in one model: task 27 (UR5 arms, Wuji hands) joins tasks 26, 32 and 73 in the same 96-D slots and the same 10 fingertip regions.'}]});
+    caption:'Two embodiments in one model: task 27 (UR5 arms, Wuji hands) joins tasks 26, 32 and 73 in the same 56-D slots (UR5 fills 6 of 7 arm slots per side, Wuji 20 hand slots) and the same hand row of 10 fingertip pads.'}]});
 BUILTIN = false;
 
 /* ── State, presets, matching ──────────────────────────────────────────── */
@@ -141,16 +145,19 @@ const ads = v => v.adapt === 'full' ? 'fully fine-tuned' : v.adapt === 'split' ?
 const adl = v => v.adapt === 'full' ? 'No LoRA: every weight of the video expert trains' + (v.touch ? '; vision and touch share all of them.' : '.')
   : v.adapt === 'split' ? 'Vision tokens: LoRA r64 on attention. Touch tokens: their own LoRA r64 on attention and FFN (RoutedLoRALinear).'
   : 'LoRA r64 (α 64) on attention; base weights frozen' + (v.touch ? '; touch tokens use the vision adapter.' : '.');
-const AD = v => v.slots === 'unified' ? 96 : 54;          // action / proprio width
+const AD = v => v.slots === 'u56' ? 56 : 54;              // action / proprio width
+const U = v => v.slots === 'u56';                          // the 56-D pretraining format
 const two = v => v.data === 'b2d3_27';                     // task 27 (UR5 + Wuji) in the training data
 const pastRow = v => v.hist ? [['Past (KV cache)', `not in this sequence: the now-tokens of the ${v.hist} previous calls are kept as keys and values in a separate cache that only the action reads (see the KV cache block)`]] : [];
 
 /* ── Block details: one entry per clickable block ──────────────────────── */
 const DET = {
   ctx: v => ({t:'Instruction and proprio', s:'x', rows:[['Text','per-episode task instruction → umT5 embeddings (4096-d), cached offline'],
-    ['Proprio', v.slots === 'unified' ? 'state in the 96-D slot layout (filled slots only, the rest zero) → MLP → one token appended to the text context' : 'qpos_t (54-D) → MLP → one token appended to the text context'],
-    ['Read by','cross-attention in every block of both experts'],['Dropout','proprio_dropout 0: the token is never blanked'],
-    ...(v.hist ? [['Past frames','each past frame is prefilled with the proprio of its own time, as it was when that frame was the current one']] : [])]}),
+    ['Proprio', U(v) ? 'qpos_t in the 56-D slot layout (Bench2Dex: grippers zero) → MLP → one token appended to the text context' : 'qpos_t (54-D) → MLP → one token appended to the text context'],
+    ...(U(v) ? [['Robot vector','one learned vector per robot (iiwa7_sharpa, yam_gripper, agibot_hand), zero-initialized, added to the proprio token after proprio dropout, so the robot is always given']] : []),
+    ['Read by','cross-attention in every block of both experts'],
+    ['Dropout', v.prop === 'off' ? 'proprio_dropout 1.0: the token is zeroed in training, validation and deploy; it keeps its slot' + (U(v) ? ' and carries only the robot vector' : '') : 'proprio_dropout 0: the token is never blanked'],
+    ...(v.hist && v.prop !== 'off' ? [['Past frames','each past frame is prefilled with the proprio of its own time, as it was when that frame was the current one']] : [])]}),
   in_v: v => ({t:'Cameras', s:'v', rows:[['Views','stereo-left head camera and both wrist cameras (also given to GR00T)'],['Sizes','480×640 → head 256×320, wrists 128×160'],['Composite','T-shape 384×320 (tshape_384x320)'],['Window','33 frames at 20 Hz; video keeps every 4th, so 9 frames over 1.6 s'],
     ...(v.hist ? [['Past','the current frames of the previous 2 calls (16 and 32 steps back), each encoded on its own like the current frame; at an episode start the first frame is repeated']] : []),
     ...(v.vforce === 'on' ? [['View forcing','each wrist camera is hidden with probability 0.5 per training sample, independently: its tile is blanked before the VAE and its tokens are masked out. The head camera is always present']] : [])]}),
@@ -158,13 +165,13 @@ const DET = {
     {t:'Fingertip touch', s:'t', rows:[['Sensors', two(v) ? '10 fingertip pads per robot (Sharpa on iiwa7, Wuji on UR5), 5 per hand' : '10 Sharpa elastomer pads, 5 per hand'],['Raw','240×240 tacmap per pad, 20 Hz'],
       ...(v.enc === 'composite' ? [['Resize','128×128 per pad'],['Encode','tiled 2×5 (row 1 left hand, row 2 right; thumb → little) into one 256×640 image, one VAE pass']]
         : [['Resize','64×64 per pad (as good as 128 in the linear probe)'],['Encode','each pad through the VAE on its own'],['Order','L little … L thumb, R thumb … R little: hands mirrored, thumbs meet in the middle']]),
-      ...(v.slots === 'unified' ? [['Regions','each pad is a TouchWAM region (side, finger, segment); the 10 fingertips use 10 of the 67 regions']] : []),
+      ...(U(v) ? [['Layout','the hand row of the two-row pad layout (rows 2–3 are kept for 4 gripper pads, not built yet), so the 10 pads keep the positions of the 54-D runs']] : []),
       ['Contact','about 10% of frames; one contact covers about 28% of a pad'],
       ['Presence', v.mforce === 'drop50' ? 'the whole touch input is dropped in 50% of training samples: now-tokens masked out, future still predicted (cross_modal_predict_pointmap)' : 'always present in training (p_present_pointmap 1.0)'],
       ...(v.vforce === 'on' ? [['View forcing','one random pad is hidden with probability 0.5 and one random hand’s 5 pads with probability 0.5, independently: their now-tokens are masked out and their future is still predicted']] : [])]},
   in_a: v => ({t:'Action chunk', s:'a', rows:[['Length','32 steps (1.6 s at 20 Hz)'],
-    ['Values', v.slots === 'unified'
-      ? '96-D slots: dims 0–33 are FlexPi’s layout (iiwa7 joints in its 7 + 7 joint slots), then 24 hand slots per side (Sharpa fills 20) and 14 reserved; unused slots are zero and left out of the loss. Deltas from qpos_t'
+    ['Values', U(v)
+      ? '56-D slots: grippers 0–1 (zero for Bench2Dex, left out of the loss), left arm 2–8, right arm 9–15, left hand 16–35, right hand 36–55; each joint is placed by name after the normalizer. Deltas from qpos_t'
       : '54 active joints of 58 (two iiwa7 arms, two Sharpa hands), as deltas from qpos_t'],
     ...(two(v) ? [['Task 27','UR5 + Wuji fill 6 + 6 arm slots and 20 + 20 hand slots (slot table from the Wuji URDF)']] : []),
     ['Training','noised by flow matching, shift 1'],['Deploy','starts from noise']]}),
@@ -172,16 +179,16 @@ const DET = {
     ...(v.hist ? [['Past','each past frame is encoded alone, exactly like the current frame (the first latent of the causal VAE sees only its own frame)']] : []),
     ...(v.touch ? [['Touch','the same VAE encodes the touch images, with the same 3 latent frames'],['Check','round trip keeps 99.5% of contact pixels with 0 false pixels; a linear probe reads contact area at R² .90']] : [])]}),
   inproj: v => ({t:'Action input projection', s:'a', rows:[['Map',`linear, ${AD(v)} → 1024 per action step`],
-    ...(v.slots === 'unified' ? [['Init','dims 0–33 copied from the FlexPi pretrain’s 34-D projection; hand and reserved dims start new']] : []),
+    ...(U(v) ? [['Init','channels 0–15 load the FlexPi pretrain’s channels 18–33 (grippers, then 7 arm joints per side), here and in the action head and proprio encoder; the hand channels start new']] : []),
     ['Flow time','enters every block through adaLN modulation']]}),
   tok_v: v => ({t:'Vision tokens', s:'v', rows:[['Patchify','1×2×2 → 12×10 = 120 per latent frame (head 8×10, each wrist 4×5)'],...pastRow(v),['Now','first latent, kept clean: the anchor every stream can read'],['Future','2 latents, noised (shift 6) and denoised: the video-prediction loss'],['RoPE','3-D (time, row, column) on the 12×10 grid']]}),
   tok_t: v => !v.touch ? {t:'Touch tokens', s:'t', p:'None: touch is off.'} : {t:'Touch tokens', s:'t', rows:[
     ['Patchify', v.enc === 'composite' ? 'own pt_patch_embedding: 256×640 image → 8×20 = 160 per latent frame, more than the 120 vision tokens' : 'own pt_patch_embedding: 2×2 tokens per pad → 2×20 = 40 per latent frame'],
     ['Total', (n => `3 × ${n} = ${3 * n} (now + 2 future)`)(v.enc === 'composite' ? 160 : 40)],
     ...pastRow(v),
-    ['Embeddings', !v.emb ? 'none' : v.slots === 'unified' ? 'one learned modality vector, a region embedding (side + finger + segment) and a vector per 2×2 cell' : 'one learned modality vector, plus a learned vector per grid cell'],
+    ['Embeddings', !v.emb ? 'none' : 'one learned modality vector, plus a learned vector per grid cell'],
     ['RoPE', (v.rope === 'shared' ? 'grid starting at (0, 0): touch tokens reuse the row and column positions of camera tokens' : 'own grid from (0, 0); vision ↔ touch pairs rotate by time only in layers 7–22, so touch has no fake camera geometry')
-      + (v.slots === 'unified' ? '. The grid is reserved at 14 × 20 for all 67 regions; the fingertips keep rows 0–1, so their positions do not change' : '')]]},
+      + (U(v) ? '. Rows 0–1 are the hand row; rows 2–3, columns 6–13, are kept for gripper pads' : '')]]},
   cache: v => ({t:'KV cache across calls', s:'x', p:'Two earlier frames that the action can look back at. They are not tokens of the sequence: nothing is noised or denoised there and nothing takes a loss.',
     rows:[['Holds','for each of the 2 previous calls, the keys and values of its now-tokens (120 vision' + (v.touch ? ' + 40 touch' : '') + ') in each joint layer 7–22'],
       ['Who reads it','only the action tokens: in layers 7–22 the action attends to [cache ‖ current sequence ‖ action]. Vision and touch rows never read it'],
@@ -205,8 +212,8 @@ const DET = {
   out_t: v => !v.touch ? {t:'Future touch', s:'t', p:'Touch is off.'} : {t:'Future touch', s:'t', rows:[['Head','pt_head → flow velocity for the 2 future touch latents'],
     ['Loss', 'flow matching, weight 1 (lambda_tactile), on every training sample' + (v.mforce === 'drop50' ? ', including the 50% whose touch input is dropped: there the future touch is predicted from vision' : '')],
     ...(v.vforce === 'on' ? [['Hidden pad','the future of a hidden pad stays a target, predicted from the other pads and vision']] : []),['Deploy','not generated']]},
-  out_a: v => ({t:'Action chunk out', s:'a', rows:[['Output', v.slots === 'unified' ? '32 × 96 slots; the filled ones are de-normalized and added to qpos_t' : '32 × 54 joint deltas, de-normalized and added to qpos_t'],['Deploy','10 flow steps; the first 16 actions (0.8 s) run, then the policy is queried again'],
-    ['Loss', 'flow matching, weight 1' + (v.slots === 'unified' ? ', averaged over the filled slots only' : '')]]})
+  out_a: v => ({t:'Action chunk out', s:'a', rows:[['Output', U(v) ? '32 × 56 slots; the 54 filled ones are de-normalized and added to qpos_t' : '32 × 54 joint deltas, de-normalized and added to qpos_t'],['Deploy','10 flow steps; the first 16 actions (0.8 s) run, then the policy is queried again'],
+    ['Loss', 'flow matching, weight 1' + (U(v) ? ', averaged over the filled slots only' : '')]]})
 };
 
 /* ── Figure ────────────────────────────────────────────────────────────── */
@@ -233,7 +240,7 @@ function draw() {
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   let o = DEFS, g;
   // context row
-  o += blk('ctx','x', R(16,18,96,36,'box') + T(64,41,'instruction','lbl2','middle') + R(118,18,96,36,'box') + T(166,41,`proprio ${ad}-D`,'lbl2','middle'));
+  o += blk('ctx','x', R(16,18,96,36,'box') + T(64,41,'instruction','lbl2','middle') + R(118,18,96,36, v.prop === 'off' ? 'ghost' : 'box') + T(166,41, v.prop === 'off' ? 'proprio off' : `proprio ${ad}-D`,'lbl2','middle'));
   o += blk('ctx','x', R(238,18,90,36,'box') + T(283,41,'umT5 · MLP','lbl2','middle'));
   o += blk('ctx','x', R(348,18,126,36,'box') + T(411,41,'text + proprio tok','lbl2','middle'));
   o += blk('ctx','x', R(494,18,436,36,'box') + T(712,41,'Cross-attention context, read in every block of both experts','lbl2','middle'));
@@ -258,7 +265,7 @@ function draw() {
   }
   o += blk('in_t','t', g, !tch);
   g = ''; for (let i = 0; i < 32; i++) { const h = 6 + rnd() * 24; g += `<rect x="${(22 + i * 5.1).toFixed(1)}" y="${(418 - h / 2).toFixed(1)}" width="3.4" height="${h.toFixed(1)}" rx="1" style="fill:color-mix(in srgb,var(--act) 65%,#fff)"/>`; }
-  o += blk('in_a','a', g + T(22,452,'noisy action chunk','lbl') + T(22,468, v.slots === 'unified' ? '32 × 96-D slots, Δ' : '32 × 54-D joint Δ'));
+  o += blk('in_a','a', g + T(22,452,'noisy action chunk','lbl') + T(22,468, U(v) ? '32 × 56-D slots, Δ' : '32 × 54-D joint Δ'));
   // encoders
   const vb = tch ? Y.t + H.t : Y.v + H.v, vc = (Y.v + vb) / 2;
   o += blk('vae','x', R(238,Y.v,90,vb - Y.v,'box') + T(283,vc - 14,'Wan2.2','lbl','middle') + T(283,vc + 4,'VAE','lbl','middle') + T(283,vc + 22,'frozen','sub','middle') + (tch ? T(283,vc + 38,'shared','sub','middle') : ''));

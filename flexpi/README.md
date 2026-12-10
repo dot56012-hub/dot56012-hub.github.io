@@ -13,7 +13,7 @@ Each button changes one setting and redraws the figure, the block details and th
 | `configs/index.js` | the list of config files (in button order), the tasks, the evaluation environments and the baselines |
 | `configs/<name>.js` | one file per preset or contribution |
 | `configs/example.js` | a template; it is not in the list, so the page doesn't load it |
-| `plan/index.html` | the pretraining plan for the week of 7 December 2026 (runs R0–R5, Rv0, Rv1), at <https://dot56012-hub.github.io/flexpi/plan/>; plain HTML, edit it directly |
+| `plan/index.html` | the pretraining plan for the week of 7 December 2026 (runs R0–R5, Rv0, Rv1, R0np), at <https://dot56012-hub.github.io/flexpi/plan/>; plain HTML, edit it directly |
 
 ## Add a preset
 
@@ -50,15 +50,16 @@ Two presets can't have identical settings: the page can only select one of them.
 | `vra` | **`true`**, `false` (vision reads touch; `false` is VideoClean) |
 | `adapt` | `'shared'` (one LoRA r64), `'split'` (LoRA r64 per stream; touch only), **`'full'`** (full fine-tune) |
 | `jtie` | **`false`** (j_v and j_p drawn independently), `true` (j_p tied to j_v) |
-| `slots` | **`'b2d'`** (54-D joints, 10 pads), `'unified'` (96-D action and proprio slots, TouchWAM touch regions on a reserved 14 × 20 grid) |
+| `slots` | **`'b2d'`** (54-D joints), `'u56'` (the 56-D pretraining format: grippers 0–1, arms 2–15, hands 16–55, plus a learned vector per robot on the proprio token; touch keeps the 10-pad hand row) |
 | `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls, kept as keys and values beside the sequence; the figure draws them as a separate store) |
 | `mforce` | **`'off'`**, `'drop50'` (modality forcing: the whole touch input dropped in 50% of samples; its future is still predicted from vision) |
 | `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads and each wrist camera hidden with probability 0.5 each, drawn independently; a hidden unit's future is still predicted) |
-| `data` | **`'b2d3'`** (iiwa7 + Sharpa), `'b2d3_27'` (adds task 27, UR5 + Wuji; needs `slots: 'unified'`) |
+| `prop` | **`'on'`**, `'off'` (no proprio: the proprio token is zeroed in training and deploy; actions are still deltas from the live joint state) |
+| `data` | **`'b2d3'`** (iiwa7 + Sharpa), `'b2d3_27'` (adds task 27, UR5 + Wuji; needs `slots: 'u56'`) |
 
 `enc`, `rope`, `emb`, `vra`, `jtie` and `mforce` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
 
-The presets `r0_base` … `r5_two_hands`, `rv0_vision` and `rv1_vision_cache` are planned runs (added 2026-12-07) with `results: {text: 'planned, …'}`. When a run finishes, replace that with its `sr`, `lscr` and `env`.
+The presets `r0_base` … `r5_two_hands`, `rv0_vision`, `rv1_vision_cache` and `r0np_noprop` are the step-A runs (planned 2026-12-07, trained from 2026-12-09) with `results: {text: 'trained, evals queued'}` or `{text: 'training'}`; R5 waits for step C. When a run's evals finish, replace the text with its `sr`, `lscr` and `env`.
 
 ## Add a setting
 
