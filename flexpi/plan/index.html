@@ -50,38 +50,40 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 </head>
 <body>
 <header>
-<nav class="top"><a href="../">← FlexPi architecture figure</a> · run presets R0–R5, Rv0, Rv1 live there</nav>
+<nav class="top"><a href="../">← FlexPi architecture figure</a> · run presets R0–R5, Rv0, Rv1, R0np live there</nav>
 <h1>FlexPi: getting ready for pretraining (week of 7 Dec 2026)</h1>
-<p class="by">Plan as of <time datetime="2026-12-07">7 December 2026</time></p>
-<nav class="toc" aria-label="Sections"><a href="#goal-and-scope">Goal and scope</a> <a href="#decisions-and-defaults">Decisions and defaults</a> <a href="#design-1-kv-cache-across-calls">Design 1: KV cache across calls</a> <a href="#design-2-slots-for-embodiments-and-touch">Design 2: slots for embodiments and touch</a> <a href="#design-3-modality-forcing-and-view-forcing">Design 3: modality forcing and view forcing</a> <a href="#code-work-and-tests">Code work and tests</a> <a href="#data-work-and-smoke-tests">Data work and smoke tests</a> <a href="#training-runs">Training runs</a> <a href="#evaluations-and-offline-probes">Evaluations and offline probes</a> <a href="#pretraining-readiness">Pretraining readiness</a> <a href="#week-schedule">Week schedule</a> <a href="#progress-log">Progress log</a></nav>
+<p class="by">Plan as of <time datetime="2026-12-09">9 December 2026</time></p>
+<nav class="toc" aria-label="Sections"><a href="#goal-and-scope">Goal and scope</a> <a href="#decisions-and-defaults">Decisions and defaults</a> <a href="#design-1-kv-cache-across-calls">Design 1: KV cache across calls</a> <a href="#design-2-one-action-and-touch-format-for-every-robot">Design 2: one action and touch format for every robot</a> <a href="#design-3-modality-forcing-and-view-forcing">Design 3: modality forcing and view forcing</a> <a href="#code-work-and-tests">Code work and tests</a> <a href="#data-work-and-smoke-tests">Data work and smoke tests</a> <a href="#training-runs">Training runs</a> <a href="#evaluations-and-offline-probes">Evaluations and offline probes</a> <a href="#pretraining-readiness">Pretraining readiness</a> <a href="#week-schedule">Week schedule</a> <a href="#progress-log">Progress log</a></nav>
 </header>
 <main>
 <h2 id="goal-and-scope">Goal and scope</h2>
-<p>By Sunday 13 December, the KV cache and both forcing schemes are verified on today&#x27;s Bench2Dex b2d3 setup (tasks 26, 32, 73), with its 54-D joint-delta actions and per-sensor touch tokens. The action vector and the touch inputs change only after the pretraining plan is set.</p>
+<p>By Sunday 13 December, the KV cache and both forcing schemes are verified on Bench2Dex b2d3 (tasks 26, 32, 73) in the format pretraining will use: 56-D joint-delta actions, a two-row touch layout encoded pad by pad, and an embodiment embedding. Bench2Dex&#x27;s Sharpa hands debug that format before a second robot&#x27;s data exists.</p>
 <ol>
-<li>Step A, this week: the KV cache (the action reads the last 2 calls, 1.6 s), modality forcing (the whole touch input dropped, its future still predicted) and view forcing (one pad, one hand or one wrist camera hidden, its future still predicted), each as its own experiment.</li>
-<li>Step B: the pretraining plan, meaning the data, the action space (end-effector pose, joints or both) and the touch format. No pretraining data pairs YAM, the real-robot platform, with touch.</li>
-<li>Step C: the action vector and the touch inputs change to match the plan, and the pretrain warm-starts into them.</li>
+<li>Step A, this week: the KV cache (the action reads the last 2 calls, 1.6 s), modality forcing (the whole touch stream missing) and view forcing (one pad, one hand or one wrist camera hidden), each as its own experiment.</li>
+<li>Step B: the pretraining plan, meaning the data that fills the format step A now uses. No pretraining data pairs YAM, the real-robot platform, with touch.</li>
+<li>Step C: a second embodiment (bimanual YAM with grippers, or a bimanual arm with AgiBot hands) joins the same format once its data exists.</li>
 </ol>
 <p>Every planned run is a preset on the <a href="../#r0-base">architecture page</a>, with its settings drawn. Each preset&#x27;s result goes there when its eval finishes.</p>
-<p>Out of scope this week: the action vector, the touch layout, and a separate touch stream for dense sensors such as gloves.</p>
+<p>Out of scope this week: a second embodiment&#x27;s data, the mid-task end-effector swap demo, and a separate touch stream for dense sensors such as gloves.</p>
 <h2 id="decisions-and-defaults">Decisions and defaults</h2>
-<p>Nine points are decided; five more run on the default below until someone changes it. Every step A run uses all fourteen.</p>
+<p>Eleven points are decided; five more run on the default below until someone changes it. Every step A run uses all sixteen.</p>
 <div class="scroll"><table>
 <thead><tr>
 <th>Point</th>
 <th>Choice</th>
 <th>Status</th>
 </tr></thead><tbody>
-<tr><td>Order of work</td><td>Cache and forcing first, on today&#x27;s 54-D b2d3 setup; the action vector and touch inputs change after the pretraining plan (step C)</td><td><span class="pill ok">Decided</span></td></tr>
-<tr><td>Slot and touch layout</td><td>Designed in house from the pretraining data survey; TouchWAM&#x27;s layout is not adopted</td><td><span class="pill ok">Decided</span></td></tr>
+<tr><td>Order of work</td><td>Cache and forcing first, on b2d3 in the format pretraining will use; a second embodiment joins in step C</td><td><span class="pill ok">Decided</span></td></tr>
+<tr><td>Action vector</td><td>56-D joint deltas: grippers 0–1, arms 2–15, hands 16–55; no end-effector pose channels (Design 2)</td><td><span class="pill ok">Decided</span></td></tr>
+<tr><td>Touch layout</td><td>14 pads in two rows: 10 hand pads, then 4 gripper pads; each pad VAE-encoded alone (Design 2). TouchWAM&#x27;s 96-D slots and 67 regions are not adopted</td><td><span class="pill ok">Decided</span></td></tr>
+<tr><td>Touch encoder</td><td>The official Wan2.2 VAE. The tiny taew2_2 encoder was measured and not adopted (progress log, 8 Dec)</td><td><span class="pill ok">Decided</span></td></tr>
+<tr><td>End-effector type</td><td>An embodiment embedding, always given and never dropped; ee-type forcing waits for the swap demo</td><td><span class="pill ok">Decided</span></td></tr>
+<tr><td>Batches</td><td>One embodiment per micro-batch, so absent pads and padded channels are never built</td><td><span class="pill ok">Decided</span></td></tr>
 <tr><td>Modality and view forcing</td><td>Separate experiments (R2, R3), combined only in R4</td><td><span class="pill ok">Decided</span></td></tr>
-<tr><td>What forcing predicts</td><td>Both forcings hide the current input and keep its future as a target: a dropped touch stream is still predicted from vision (<code>cross_modal_predict_pointmap: true</code>), as a hidden pad or camera is predicted from the rest (2026-12-08)</td><td><span class="pill ok">Decided</span></td></tr>
 <tr><td>Forcing rates</td><td>0.5 everywhere: touch stream, each pad unit, each wrist camera</td><td><span class="pill ok">Decided</span></td></tr>
 <tr><td>Never dropped</td><td>Head camera, past frames, proprio</td><td><span class="pill ok">Decided</span></td></tr>
 <tr><td>Prediction direction</td><td>Vision predicts touch; touch never predicts vision</td><td><span class="pill ok">Decided</span></td></tr>
 <tr><td>Training length</td><td>10 epochs (31,930 steps) for every planned run</td><td><span class="pill ok">Decided</span></td></tr>
-<tr><td>Action vector in step A</td><td>b2d3&#x27;s own 54-D joint deltas, no end-effector channels; end-effector pose, joints or both is set in step B</td><td><span class="pill ok">Decided</span></td></tr>
 <tr><td>Flex flags</td><td>j_p tied to j_v, so the deploy regime is 50% of samples (was 25%); fixes the 12-06 regime confound</td><td><span class="pill open">Default, open</span></td></tr>
 <tr><td>Hand targets</td><td>Joint deltas from the current state, as in all b2d runs</td><td><span class="pill open">Default, open</span></td></tr>
 <tr><td>Past frames</td><td>2 calls (1.6 s)</td><td><span class="pill open">Default, open</span></td></tr>
@@ -90,7 +92,6 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 </tbody></table></div>
 <h2 id="design-1-kv-cache-across-calls">Design 1: KV cache across calls</h2>
 <p>The action reads the cached keys and values of the last 2 calls. The cache is exact because observed frames attend only within their own frame. Today FlexPi caches only inside one call: the current frame is prefilled once, then reused across denoising steps (<code>prefill_video_cache</code>). Deploy executes 16 of 32 actions, so calls are 0.8 s apart, which is one latent time step.</p>
-<p><b>The sequence does not grow.</b> The current call is still the 3-latent clip (now + 2 future frames, plus the 32 action tokens): T stays 3. The past calls sit beside it as cached keys and values that only the action reads, in the joint layers. They are never noised or denoised and take no loss, so flow matching is unchanged; only the set of keys the action attends to grows. See the KV cache panel of preset <a href="../#r1-cache">R1</a> on the architecture page.</p>
 <p><b>Rule: only action tokens read across time.</b> A past frame&#x27;s vision and touch tokens read each other, the text and that frame&#x27;s proprio, never older frames. So the keys a frame produced as &quot;now&quot; are exactly its keys as &quot;past&quot;, for any window length, with no drift.</p>
 <p><b>What is cached</b></p>
 <ul>
@@ -108,51 +109,79 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 </ul>
 <p><b>Deploy:</b> <code>FlexPiPolicy</code> keeps a deque of 2 entries (each call returns its joint-layer keys and values as <code>kv_entry</code>), cleared in <code>reset()</code>, and refuses an execution horizon other than the history stride (16). There is no extra prefill; the action attends to 320 more keys. Each entry also keeps its presence mask, so a pad that fails mid-episode is present in older entries and absent in newer ones. Missing entries repeat the oldest frame (the current one on the first call), as the dataset clamps at episode start.</p>
 <p>A touch-only history at 30 Hz (contact onset, slip) can reuse the mechanism later; it is not in this week&#x27;s runs.</p>
-<h2 id="design-2-slots-for-embodiments-and-touch">Design 2: slots for embodiments and touch</h2>
-<p>Deferred to step C. This section records the TouchWAM-based layout built on 7 December; the final slots and touch regions come from the pretraining data survey (step B). The slot code stays on the branch, off by default.</p>
-<p>Actions and proprio become one 96-D vector: FlexPi&#x27;s 34-D pretrain layout first, then 24 TouchWAM hand slots per side, then 14 reserved. Unused dimensions are padding: zero on input, no loss. That masking already exists (<code>ScatterToChannels</code>, <code>action_dim_is_pad</code>, loss averaged over valid dimensions).</p>
-<div class="scroll"><table>
+<h2 id="design-2-one-action-and-touch-format-for-every-robot">Design 2: one action and touch format for every robot</h2>
+<p>Step A trains in the format pretraining will use, so its checkpoints carry over unchanged. Two real setups are planned: bimanual YAM with grippers, and a bimanual arm with AgiBot hands. Bench2Dex&#x27;s iiwa7 + Sharpa debugs the format first.</p>
+<p><b>Actions and proprio: 56-D joint space.</b> Channels a robot lacks are padding: zero in and out, no loss (<code>ScatterToChannels</code>, <code>action_dim_is_pad</code>). Each dataset normalizes in its own joint order before the scatter, so its stats file is unchanged.</p>
+<div class="scroll"><table class="wide">
 <thead><tr>
-<th>Dims</th>
+<th>Channels</th>
 <th>Content</th>
-<th>iiwa7 + Sharpa (26, 32, 73)</th>
-<th>UR5 + Wuji (27)</th>
+<th>iiwa7 + Sharpa (Bench2Dex)</th>
+<th>YAM + grippers</th>
+<th>Arm + AgiBot hand</th>
 </tr></thead><tbody>
-<tr><td>0–17</td><td>End-effector position and rotation, both sides</td><td>masked</td><td>masked</td></tr>
-<tr><td>18–19</td><td>Grippers</td><td>masked</td><td>masked</td></tr>
-<tr><td>20–33</td><td>Arm joints, 7 per side</td><td>14</td><td>12</td></tr>
-<tr><td>34–57</td><td>Left hand, 24 slots in TouchWAM order and signs</td><td>20</td><td>20</td></tr>
-<tr><td>58–81</td><td>Right hand, 24 slots</td><td>20</td><td>20</td></tr>
-<tr><td>82–95</td><td>Reserved: head, torso, base</td><td>—</td><td>—</td></tr>
+<tr><td>0–1</td><td>Left, right gripper (+ = close)</td><td>padded</td><td>2</td><td>padded</td></tr>
+<tr><td>2–8</td><td>Left arm, joints 1–7</td><td>7</td><td>6</td><td>from its joint list</td></tr>
+<tr><td>9–15</td><td>Right arm, joints 1–7</td><td>7</td><td>6</td><td>from its joint list</td></tr>
+<tr><td>16–35</td><td>Left hand, 20 slots</td><td>20</td><td>padded</td><td>from its joint list</td></tr>
+<tr><td>36–55</td><td>Right hand, 20 slots</td><td>20</td><td>padded</td><td>from its joint list</td></tr>
 </tbody></table></div>
 <ul>
-<li><b>Sharpa</b> already uses TouchWAM&#x27;s joint names: 22 finger joints, 20 driven in Bench2Dex (thumb <code>MCP_AA</code> and pinky <code>CMC</code> inactive). The 2 wrist slots stay empty.</li>
-<li><b>Wuji</b> is named <code>finger{1-5}_joint{1-4}</code>; its slot table comes from its URDF.</li>
-<li><b>Signs:</b> flexion closes the hand; side swing moves toward the little finger. A wrong sign raises no error, so each table gets checks.</li>
-<li><b>Warm start:</b> the pretrain&#x27;s 34-D action and proprio projections load into dims 0–33, so the iiwa arm joints start from pretrained weights. The b2d3 runs re-initialized these.</li>
+<li>Hand slots, 4 per finger: thumb CMC_FE, CMC_AA, MCP_FE, IP; index, middle, ring and little MCP_FE, MCP_AA, PIP, DIP. These are TouchWAM&#x27;s 24 minus the four Sharpa lacks (thumb MCP_AA, little CMC, two wrist). Flexion closes the hand; side swing moves toward the little finger.</li>
+<li>Warm start: the pretrain&#x27;s 34-D channels 18–33 (two grippers, then 7 arm joints per side) load into channels 0–15 as one slice. Earlier b2d3 runs re-initialized these weights.</li>
+<li>A hand whose motors each drive several joints: the motor value goes in the main slot (MCP_FE), and only motor slots go to the robot. Whether to fill the driven slots from the linkage is decided once the AgiBot hand&#x27;s joint list is in.</li>
 </ul>
-<p><b>Touch slots.</b> Each sensor gets a region id from TouchWAM&#x27;s 67 regions (29 per side, 3 per gripper, 3 generic). The id is a sum of side, member and segment embeddings, replacing today&#x27;s 40 free cell vectors. Positions come from a reserved 14 × 20 grid; rows 0–1 are today&#x27;s fingertip strip in today&#x27;s order, so current position encodings do not change. Only present regions produce tokens: Bench2Dex stays at 40 touch tokens a frame.</p>
-<p><b>Camera slots.</b> Head, left wrist and right wrist stay as named views in today&#x27;s T-shaped composite. A hidden wrist camera becomes a masked slot rather than a black tile.</p>
+<p><b>Touch: 14 pads in two rows, each pad encoded on its own.</b> Every pad is resized to 64 × 64 and goes through the official Wan2.2 VAE alone; its 2 × 2 tokens sit at its cell.</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>Row</th>
+<th>Pads, left to right</th>
+<th>Token rows</th>
+<th>Token columns</th>
+</tr></thead><tbody>
+<tr><td>Hand</td><td>L little, L ring, L middle, L index, L thumb, R thumb, R index, R middle, R ring, R little</td><td>0–1</td><td>0–19</td></tr>
+<tr><td>Gripper</td><td>L outer, L inner, R inner, R outer</td><td>2–3</td><td>6–13, under the thumbs and index fingers</td></tr>
+</tbody></table></div>
+<ul>
+<li>A robot builds only its own row. Bench2Dex keeps today&#x27;s 40 touch tokens a frame at today&#x27;s positions; a gripper robot has 16.</li>
+<li>Non-square images (GelSight, DIGIT) are center-cropped to square before the resize. Every pad image is oriented fingertip-up, seen from the contact side.</li>
+</ul>
+<p><b>Embodiment embedding.</b> One learned vector per robot (Bench2Dex iiwa7 + Sharpa, YAM + grippers, arm + AgiBot hand), zero-initialized, added to the proprio token after proprio dropout; every block of both experts reads that token. It is always given, never dropped.</p>
+<p><b>One embodiment per micro-batch.</b> Each rank draws one robot per micro-step, weighted by the data mix. Absent pads and padded channels are then never built, so each robot has one fixed shape and no structural mask.</p>
+<p><b>Cameras.</b> Head, left wrist and right wrist stay named views in the T-shaped composite.</p>
 <h2 id="design-3-modality-forcing-and-view-forcing">Design 3: modality forcing and view forcing</h2>
 <p>Both forcing schemes hide inputs with probability 0.5 and are trained as separate runs, R2 and R3. A hidden input is always masked out of attention in every layer, never replaced by a blank image: a blank Sharpa map means &quot;no contact&quot;, so blanking would teach the wrong thing.</p>
+<p>Three layers decide whether an input is there. Only the last two are drawn at random in training.</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>Layer</th>
+<th>Absent because</th>
+<th>Current input</th>
+<th>Future touch</th>
+</tr></thead><tbody>
+<tr><td>Embodiment</td><td>The robot has no such pad or joint</td><td>Never built</td><td>No target, no loss</td></tr>
+<tr><td>Modality (R2)</td><td>Training draw, 0.5</td><td>Masked</td><td>As R2 sets it (below)</td></tr>
+<tr><td>View (R3)</td><td>Training draw, 0.5 per unit</td><td>Masked</td><td>Kept as a target</td></tr>
+</tbody></table></div>
+<p>View forcing draws only among the pads the robot has; its hand unit becomes a side unit (one side&#x27;s hand pads or gripper pads).</p>
 <div class="scroll"><table>
 <thead><tr>
 <th></th>
 <th>Modality forcing (R2)</th>
 <th>View forcing (R3)</th>
 </tr></thead><tbody>
-<tr><td>What is hidden</td><td>The whole touch input</td><td>One random pad; one random hand&#x27;s 5 pads; each wrist camera</td></tr>
+<tr><td>What is hidden</td><td>The whole touch stream</td><td>One random pad; one random hand&#x27;s 5 pads; each wrist camera</td></tr>
 <tr><td>Rate</td><td>0.5 of samples</td><td>0.5 each, drawn independently per sample</td></tr>
 <tr><td>Current tokens</td><td>Masked</td><td>Masked</td></tr>
 <tr><td>Future tokens</td><td>Kept as targets, predicted from vision</td><td>Kept as targets, predicted from the other inputs</td></tr>
-<tr><td>Models</td><td>Data or robots with no touch at all</td><td>A finger or camera lost mid-task</td></tr>
-<tr><td>Code</td><td>Config only: <code>p_present_pointmap: 0.5</code>, <code>cross_modal_predict_pointmap: true</code></td><td>Per-pad and per-camera token cuts on the per-sensor, pair-wise path (<code>model.view_forcing</code>)</td></tr>
+<tr><td>Models</td><td>Data with no touch at all</td><td>A finger or camera lost mid-task</td></tr>
+<tr><td>Code</td><td>Config only, as R2 and R4 trained: <code>p_present_pointmap: 0.5</code>, <code>cross_modal_predict_pointmap: true</code></td><td>Per-pad presence on the per-sensor, pair-wise path; per-camera masking</td></tr>
 </tbody></table></div>
 <p>The head camera, past frames and proprio are never hidden. Nothing predicts vision from touch.</p>
-<p><b>Risk.</b> R2 is tac05force&#x27;s recipe: touch dropped at 0.5, and vision predicts the missing touch. That run learned to ignore touch: sensitivity 0.001 against a seed floor of 0.009, and success below vision-only. R2 differs in the j tie, the full fine-tune and the 10-epoch length, not in the forcing. So R2 and R3 count only if touch reliance stays at R0&#x27;s level and success with all inputs present does not drop (see Evaluations). If R2 fails that test, the fallback is the same run without the prediction (<code>cross_modal_predict_pointmap: false</code>).</p>
+<p><b>Risk.</b> At 0.5, R2 drops touch as often as tac05force did. That run also had vision predict the missing touch, and it learned to ignore touch: sensitivity 0.001 against a seed floor of 0.009, and success below vision-only. R2 and R4 trained with that prediction too (cross_modal_predict_pointmap: true, as committed), so R2 differs from tac05force only in the j tie, the full fine-tune, the 56-D format and the 10-epoch length. So R2 and R3 count only if touch reliance stays at R0&#x27;s level and success with all inputs present does not drop (see Evaluations). If R2 fails, the fallback is the same run without the prediction.</p>
 <p><b>At inference</b> the deploy policy takes a <code>hide</code> setting (<code>pad=&lt;sensor&gt;</code>, <code>hand=left|right</code>, <code>cam=left|right</code>, joined by <code>+</code>), passed to <code>infer_action(hide_pads=, hide_cams=)</code>; an eval job sets it with the tag <code>hide-…</code>, e.g. <code>hide-hand=left</code>. The eval modes are: no touch, one pad lost, one hand&#x27;s pads lost, one wrist camera lost.</p>
 <h2 id="code-work-and-tests">Code work and tests</h2>
-<p>Six pieces of code, each behind a flag that defaults to off, so today&#x27;s configs stay bit-identical. Each piece is done when its test passes on klone (through Slurm). Work happens on a new branch in the <code>flex-pi_b2d3</code> worktree.</p>
+<p>Ten pieces of code, each behind a flag that defaults to off, so today&#x27;s configs stay bit-identical. Each piece is done when its test passes on klone (through Slurm). Work happens on a new branch in the <code>flex-pi_b2d3</code> worktree.</p>
 <div class="scroll"><table class="wide">
 <thead><tr>
 <th>Piece</th>
@@ -162,27 +191,31 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <th>Status</th>
 </tr></thead><tbody>
 <tr><td>j tie</td><td><code>flex_joint.tie_jp_to_jv</code>: j_p copies j_v, then the presence AND</td><td>Deploy regime (j_v = j_p = 0) is 50% of samples (25% untied); with touch present at 0.5, j_p = j_v AND present</td><td>All runs</td><td><span class="pill ok">Done</span></td></tr>
-<tr><td>Slots, iiwa7 + Sharpa</td><td>Done: <code>UnifiedSlotScatter</code> (96-D table read from the data&#x27;s joint names, signs supported); <code>pretrained_ckpt_expand_action_dim</code> loads the 34-D pretrain into dims 0–33. Parked for step C</td><td>96-D with slot-copied weights gives the 54-D output; directions by forward kinematics; limits; left and right on the same slots. All pass</td><td>Step C</td><td><span class="pill def">Deferred to step C</span></td></tr>
-<tr><td>Modality forcing</td><td>R2 config for the 54-D setup (<code>p_present_pointmap: 0.5</code>, <code>cross_modal_predict_pointmap: true</code>); confirm the pair-wise path honours it</td><td>Dropped touch gives the action of touch not passed (fp64, 1e-10), with and without the future-touch prediction and the cache; the dropped sample&#x27;s future touch takes its loss</td><td>R2</td><td><span class="pill ok">Done</span></td></tr>
-<tr><td>View forcing</td><td>A hidden pad&#x27;s 4 or a wrist camera&#x27;s 20 current tokens cut from every row and column (diagonal kept) of the joint mask, the HBridge masks and the history prefill; hidden units&#x27; futures kept as targets; deploy <code>hide=</code> (<code>pad=</code>, <code>hand=</code>, <code>cam=</code>)</td><td>Masked equals not passed (tokens removed from the sequence, fp64 1e-10); masked differs from blank; training hiding equals deploy hiding; nothing hidden without gradients</td><td>R3</td><td><span class="pill ok">Done</span></td></tr>
-<tr><td>KV cache</td><td>History frames in the dataset (clamped at episode start, own proprio); history prefill in layers 0–22; time rotation; action rows re-attend with the history keys in both attention paths; deque in <code>FlexPiPolicy</code></td><td>0 past calls is bit-identical; 2 cached deploy calls equal one training forward (fp64, 1e-10); a key at time 0 rotated by −1 equals the key computed at −1 (1 ulp); the loader&#x27;s history frames are the earlier samples&#x27; frames, bit for bit</td><td>R1, Rv1, R4</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>56-D slots, iiwa7 + Sharpa</td><td>56-D table in <code>unified_slots.py</code> (grippers 0–1, arms 2–15, hands 16–55), read from the data&#x27;s joint names; warm start loads the pretrain&#x27;s channels 18–33 into 0–15</td><td>A 56-D head with slot-copied weights gives the 54-D output; every Sharpa and iiwa joint lands once, on its 96-D slot; the 34-D warm start fills channels 0–15 only; all 7 step A configs compose to it</td><td>All step A runs</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>Embodiment embedding</td><td>One zero-initialized vector per robot, added to the proprio token after proprio dropout; the robot is the batch&#x27;s embodiment_id, else the configured one (set_embodiment at deploy)</td><td>Zero init is bit-identical to no embedding; a training sample of each robot equals a deploy call with that robot and 2 cached calls (to 1e-10)</td><td>All step A runs</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>Touch rows</td><td>Named cells for the 14 pads; each robot&#x27;s row with its RoPE offset (hand rows 0–1, gripper rows 2–3, columns 6–13) and its slice of the cell embedding</td><td>Bench2Dex touch tokens and positions equal today&#x27;s tacpair path bit for bit</td><td>All touch runs</td><td><span class="pill todo">Not started</span></td></tr>
+<tr><td>Modality forcing</td><td>R2 config (<code>p_present_pointmap: 0.5</code>, <code>cross_modal_predict_pointmap</code> as committed: true)</td><td>Absent touch gives bit-identical output to touch not passed</td><td>R2</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>View forcing</td><td>Port <code>kill_absent_sensors_</code> to the per-sensor, pair-wise path in every layer; mask a wrist camera&#x27;s 20 tokens; keep hidden units&#x27; futures as targets; deploy modes <code>lost_pad</code>, <code>lost_hand</code>, <code>lost_cam</code></td><td>Masked equals not passed; masked differs from blank; tactile loss averages over present and forced pads only</td><td>R3</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>KV cache</td><td>History frames in the dataset (clamped at episode start, own proprio); history prefill in layers 0–22; time rotation; action rows re-attend with the history keys in both attention paths; deque in <code>FlexPiPolicy</code></td><td>0 past calls is bit-identical; 2 cached deploy calls equal one training forward (bf16 tolerance); a key at time 0 rotated by −1 equals the key computed at −1</td><td>R1, Rv1, R4</td><td><span class="pill ok">Done</span></td></tr>
+<tr><td>One embodiment per micro-batch</td><td>Sampler draws one robot per rank and micro-step, weighted by the data mix; view forcing&#x27;s hand unit becomes a side unit</td><td>Draw rates match the weights; no micro-batch mixes robots</td><td>Step C mixing</td><td><span class="pill def">Deferred to step C</span></td></tr>
+<tr><td>Slots, YAM + grippers and AgiBot hand</td><td>Joint tables from their joint names; YAM fills 6 of 7 arm slots</td><td><code>check_hand_slots.py</code> (directions, limits) on the AgiBot hand&#x27;s URDF</td><td>Step C</td><td><span class="pill def">Deferred to step C</span></td></tr>
 <tr><td>Slots, UR5 + Wuji</td><td>Wuji slot table from its URDF (not on klone yet); UR5 fills 6 of 7 arm slots</td><td><code>check_hand_slots.py</code> (directions, limits) plus a pinch test with forward kinematics</td><td>R5</td><td><span class="pill def">Deferred to step C</span></td></tr>
 </tbody></table></div>
-<p>Touch region embeddings for TouchWAM&#x27;s 67 regions are written and tested but not committed; they wait with the slots for step C.</p>
+<p>TouchWAM&#x27;s 96-D slots and 67 touch regions stay parked on the branch; the 56-D table reuses their joint names and sign checks.</p>
 <h2 id="data-work-and-smoke-tests">Data work and smoke tests</h2>
-<p>Step A needs no data work: b2d3 trains in its own 54-D order with its existing stats, as in all earlier b2d runs. Task 27 and two-embodiment runs wait for the step C layout.</p>
+<p>Step A&#x27;s only data change happens at load time: b2d3 keeps its 54-D order and stats on disk, and the loader places each joint into the 56-D layout by name. Task 27 and two-embodiment runs wait for step C.</p>
 <p><b>Data</b></p>
 <ul>
 <li>b2d3: the existing views <code>26_full</code>, <code>32_full</code>, <code>73_full</code> and their pinned stats, unchanged.</li>
-<li>Deferred to step C: the 96-D scatter (<code>configs/slots/iiwa7_sharpa_96.yaml</code>, written), task 27&#x27;s conversion, mixing two embodiments in one run, the 54-D against 96-D loss check and the two-hand smoke run.</li>
+<li>Deferred to step C: task 27&#x27;s conversion, the YAM and AgiBot-hand corpora, mixing two embodiments in one run and the two-hand smoke run.</li>
 </ul>
 <p><b>Smoke test</b> on one H200 in klone&#x27;s ckpt partition with the Tillicum speed flags (full fine-tuning does not fit one 48 GB GPU); the deploy checks run on one GPU</p>
 <ul class="check">
 <li><input type="checkbox" disabled checked aria-label="done"> <s>200 steps per run config: finite losses, peak memory, step time. This gives the real cost of 2 past calls.</s><p>Done 2026-12-08: all six configs train with finite losses at a peak of 99.6 GiB; 2 past calls add 38% (progress log).</p></li>
-<li><input type="checkbox" disabled aria-label="not done"> One deploy episode per task with the cache on, and the per-call latency.</li>
+<li><input type="checkbox" disabled aria-label="to do"> One deploy episode per task with the cache on, and the per-call latency.</li>
 </ul>
 <h2 id="training-runs">Training runs</h2>
-<p>Seven runs in step A, about 690 GPU-h in total; the five priority-1 runs take about 460. All train on Tillicum from the FlexPi pretrain, 10 epochs, with b2d3&#x27;s 54-D joint-delta actions, today&#x27;s per-sensor touch tokens, the j tie and the fixed eval env. Touch runs use the tacpair_full architecture. The existing 20k-step b2d3 runs cannot serve as controls: they ran 6.26 epochs without the tie. R5 needs the step C slots.</p>
+<p>Eight runs in step A: the seven planned (about 690 GPU-h estimated) and R0np, added on 9 December. The five priority-1 runs finished on 9 December, about 440 GPU-h in all. All train on Tillicum from the FlexPi pretrain, 10 epochs, with the 56-D layout, the hand row of the touch layout (today&#x27;s 40 tokens a frame), the embodiment embedding, the j tie and the fixed eval env. Touch runs use the tacpair_full architecture. The existing 20k-step b2d3 runs cannot serve as controls: they ran 6.26 epochs without the tie. R5 needs the step C slots.</p>
 <div class="scroll"><table class="wide">
 <thead><tr>
 <th>Run</th>
@@ -191,22 +224,23 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <th>Question</th>
 <th>Priority</th>
 <th>Code needed</th>
-<th>GPU-h (est.)</th>
+<th>GPU-h (used, or est.)</th>
 <th>Status</th>
 </tr></thead><tbody>
-<tr><td><a href="../#r0-base">R0</a></td><td>Touch baseline</td><td>Rv0</td><td>Does touch beat vision under the new recipe?</td><td>1</td><td>j tie</td><td>~87</td><td><span class="pill todo">Planned</span></td></tr>
-<tr><td><a href="../#vision-full">Rv0</a></td><td>Vision-only control</td><td>—</td><td>—</td><td>1</td><td>j tie</td><td>~80</td><td><span class="pill todo">Planned</span></td></tr>
-<tr><td><a href="../#r2-mforce">R2</a></td><td>Modality forcing</td><td>R0</td><td>Does the model cope with no touch, predicting it from vision, and still use touch?</td><td>1</td><td>+ R2 config</td><td>~87</td><td><span class="pill todo">Planned</span></td></tr>
-<tr><td><a href="../#r3-vforce">R3</a></td><td>View forcing</td><td>R0</td><td>Does it cope with a lost pad, hand or wrist camera?</td><td>1</td><td>+ view forcing</td><td>~87</td><td><span class="pill todo">Planned</span></td></tr>
-<tr><td><a href="../#r1-cache">R1</a></td><td>KV cache, 2 past calls</td><td>R0</td><td>Does history help?</td><td>1</td><td>+ KV cache</td><td>~120</td><td><span class="pill todo">Planned</span></td></tr>
-<tr><td><a href="../#rv1-vision-cache">Rv1</a></td><td>Vision + KV cache</td><td>Rv0, R1</td><td>Does touch still help once both have history?</td><td>2</td><td>+ KV cache</td><td>~110</td><td><span class="pill todo">Planned</span></td></tr>
+<tr><td><a href="../#r0-base">R0</a></td><td>Touch baseline</td><td>Rv0</td><td>Does touch beat vision under the new recipe?</td><td>1</td><td>j tie</td><td>84</td><td><span class="pill ok">Trained</span></td></tr>
+<tr><td><a href="../#rv0-vision">Rv0</a></td><td>Vision-only control</td><td>—</td><td>—</td><td>1</td><td>j tie</td><td>84</td><td><span class="pill ok">Trained</span></td></tr>
+<tr><td><a href="../#r2-mforce">R2</a></td><td>Modality forcing</td><td>R0</td><td>Does the model cope with no touch and still use touch?</td><td>1</td><td>+ R2 config</td><td>84</td><td><span class="pill ok">Trained</span></td></tr>
+<tr><td><a href="../#r3-vforce">R3</a></td><td>View forcing</td><td>R0</td><td>Does it cope with a lost pad, hand or wrist camera?</td><td>1</td><td>+ view forcing</td><td>85</td><td><span class="pill ok">Trained</span></td></tr>
+<tr><td><a href="../#r1-cache">R1</a></td><td>KV cache, 2 past calls</td><td>R0</td><td>Does history help?</td><td>1</td><td>+ KV cache</td><td>106</td><td><span class="pill ok">Trained</span></td></tr>
+<tr><td><a href="../#rv1-vision-cache">Rv1</a></td><td>Vision + KV cache</td><td>Rv0, R1</td><td>Does touch still help once both have history?</td><td>2</td><td>+ KV cache</td><td>~110</td><td><span class="pill prog">Running</span></td></tr>
 <tr><td><a href="../#r5-two-hands">R5</a></td><td>+ task 27 (UR5 + Wuji)</td><td>R0</td><td>Do the slots hold two embodiments in one model?</td><td>2</td><td>+ Wuji table</td><td>~116</td><td><span class="pill def">Deferred to step C</span></td></tr>
-<tr><td><a href="../#r4-recipe">R4</a></td><td>Cache + both forcings</td><td>R1</td><td>The candidate pretraining recipe</td><td>2</td><td>Everything</td><td>~120</td><td><span class="pill todo">Planned</span></td></tr>
+<tr><td><a href="../#r4-recipe">R4</a></td><td>Cache + both forcings</td><td>R1</td><td>The candidate pretraining recipe</td><td>2</td><td>Everything</td><td>~120</td><td><span class="pill prog">Running</span></td></tr>
+<tr><td><a href="../#r0np-noprop">R0np</a></td><td>No proprio input</td><td>R0, Rv0</td><td>Is proprio enough on these tasks, and what does touch add without it?</td><td>Added 12-09</td><td>proprio_dropout 1.0 zeroes the token in every mode</td><td>~85</td><td><span class="pill prog">Running</span></td></tr>
 </tbody></table></div>
-<p>Configs (branch <code>prepretrain</code>): <code>bench2dex_b2d3_r0_tacpair_full</code>, <code>_rv0_vision_full</code>, <code>_r1_cache</code>, <code>_rv1_vision_cache</code>, <code>_r2_mforce</code>, <code>_r3_vforce</code>, <code>_r4_cache_mvforce</code>, all on the 54-D joints and the 10 per-sensor pads of tacpair_full. The 96-D <code>bench2dex_b2d3u_*</code> configs stay for step C. On the architecture page Rv0 has the settings of the <a href="../#vision-full">vision_full</a> preset.</p>
-<p>If time runs short, R4 runs for 5k steps as an integration check rather than a full run. Each run takes 11–16 h on one 8 × H200 node, so how many run at once depends on the nodes available. GPU-h for the cache runs scale R0 and Rv0 by the step time the smoke test measured (+38%).</p>
+<p>R4 runs the full 10 epochs; the 5k-step fallback was not needed. Each run takes about 10.5 h on one 8 × H200 node, 13.2 h with the cache. GPU-h for the cache runs scale R0 and Rv0 by the step time the smoke test measured (+38%).</p>
 <h2 id="evaluations-and-offline-probes">Evaluations and offline probes</h2>
-<p>About 315 eval chunks on klone gpu-a40: 120 standard and about 195 robustness. Each mode is 3 tasks × 50 scenes, split into 15 chunks: 8 runs make the 120 standard chunks, and 13 robustness modes make 195. Every comparison uses the paired sign-flip test (<code>compare_b2d3_sr_lscr.py</code>) on success rate (SR) and LSCR.</p>
+<p>135 eval chunks are queued on klone; none had started by 20:00 on 9 December. They cover R0, R1, R2 and R3 with all inputs and with vision on the first call only, and Rv0 with all inputs. R0np, R4 and Rv1 follow when they finish; the robustness modes below are not queued yet. Each mode is 3 tasks × 50 scenes in 15 chunks. Every comparison uses the paired sign-flip test (<code>compare_b2d3_sr_lscr.py</code>) on success rate (SR) and LSCR.</p>
+<p><b>Vision on the first call only.</b> The first call sees every camera; later calls hide all cameras, the head camera included, so the policy acts on touch and proprio. No run trained with the head camera hidden, so for every run this mode is outside training. The proprio-dropped and proprio-noise modes were queued and then cancelled on 9 December; R0np trains without proprio instead.</p>
 <p><b>Robustness modes.</b> The right hand handles task 32&#x27;s tools, so the losses target the right side.</p>
 <div class="scroll"><table>
 <thead><tr>
@@ -230,11 +264,11 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <h2 id="pretraining-readiness">Pretraining readiness</h2>
 <p>This is step B. Bench2Dex fixes the recipe; five checks beyond it decide whether the pretraining corpus can run on it. The starting point is the data survey: the bimanual YAM corpora behind the current pretrain (about 4,100 h, no touch), OpenViTac (about 18 h of gripper touch on a Franka) and Bench2Dex (simulated hand touch).</p>
 <ul class="check">
-<li><input type="checkbox" disabled aria-label="not done"> <b>A spec per data source:</b> slot table with sign checks, camera slots, touch regions, and which inputs it lacks. Fill it for the first 2–3 sources.</li>
-<li><input type="checkbox" disabled aria-label="not done"> <b>Mixed-source dataloader:</b> 1k steps of AgiBot (grippers, no touch) plus b2d3 and task 27, weighted with <code>dataset_weights</code>.</li>
-<li><input type="checkbox" disabled aria-label="not done"> <b>Non-image touch:</b> draw one real force or taxel dataset as 3-channel 64 × 64 maps (normal force, two shear forces), then check the VAE round trip with <code>diag_tactile_vae.py</code>.</li>
-<li><input type="checkbox" disabled aria-label="not done"> <b>Throughput at pretraining length</b> (cameras, touch, 2 past calls, action) on 8 × H200, and a GPU-h estimate for the corpus.</li>
-<li><input type="checkbox" disabled aria-label="not done"> <b>Checkpoint and resume</b> under preemption.</li>
+<li><input type="checkbox" disabled aria-label="to do"> <b>A spec per data source:</b> slot table with sign checks, camera slots, touch regions, and which inputs it lacks. Fill it for the first 2–3 sources.</li>
+<li><input type="checkbox" disabled aria-label="to do"> <b>Mixed-source dataloader:</b> 1k steps of AgiBot (grippers, no touch) plus b2d3 and task 27, weighted with <code>dataset_weights</code>.</li>
+<li><input type="checkbox" disabled aria-label="to do"> <b>Non-image touch:</b> draw one real force or taxel dataset as 3-channel 64 × 64 maps (normal force, two shear forces), then check the VAE round trip with <code>diag_tactile_vae.py</code>.</li>
+<li><input type="checkbox" disabled aria-label="to do"> <b>Throughput at pretraining length</b> (cameras, touch, 2 past calls, action) on 8 × H200, and a GPU-h estimate for the corpus.</li>
+<li><input type="checkbox" disabled aria-label="to do"> <b>Checkpoint and resume</b> under preemption.</li>
 </ul>
 <p>A dense glove would add up to 232 touch tokens a frame, more than the 120 vision tokens. If the corpus includes such sensors, the separate touch stream decision comes before pretraining starts.</p>
 <h2 id="week-schedule">Week schedule</h2>
@@ -281,7 +315,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <path class="gate" d="M700.3 419l9 9l-9 9l-9 -9z"><title>2026-12-13</title></path>
 <text class="nm b" x="24" y="432">Recipe fixed</text>
 </svg></div><figcaption>Bars are work, grey diamonds are run launches, the blue diamond is the gate.</figcaption></figure>
-<p>Each launch waits only for its own code, so the priority-1 runs start Tuesday while the cache and view-forcing code is still being written. Evals begin Wednesday, when R0 and Rv0 finish.</p>
+<p>Each launch waits only for its own code, so the priority-1 runs start Tuesday while the cache and view-forcing code is still being written. Evals begin Wednesday, when R0 and Rv0 finish. As run: R0, Rv0 and R2 trained Wednesday 01:16–11:50, R3 03:34–14:10 and R1 03:50–17:02; Rv1 and R4 started 11:48 and finish about 01:00 Thursday; R0np started 17:02 and finishes about 03:40 Thursday. Evals were queued Wednesday afternoon and had not started by 20:00.</p>
 <h2 id="progress-log">Progress log</h2>
 <div class="scroll"><table>
 <thead><tr>
@@ -289,8 +323,14 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 <th>Item</th>
 <th>Note</th>
 </tr></thead><tbody>
-<tr><td>2026-12-08</td><td>Status: step A ready to launch (commits 2edcbf6, 01fd07c, a2c8935)</td><td><p>The KV cache and both forcings are ready to train: implemented, tested and smoke-trained (entry below). Whether they help waits on the runs, none launched yet. The action and touch slots across sensors and embodiments are still being designed, so step A keeps the 54-D, 10-pad layout of tacpair_full.</p><ul><li>AdamW split added: the trainer splits the optimizer groups only when a GPU&#x27;s ZeRO-1 partition would reach 2^31 elements. Full fine-tunes on 1–2 GPUs are now safe. On 3 or more GPUs it keeps one group, so the 8-GPU runs and their checkpoints are unchanged. Split and unsplit AdamW give bit-identical weights, including under real DeepSpeed ZeRO-1 on 2 ranks.</li><li>Data: Bench2Dex has 100 episodes per task, not 200. These are 50 demos, each rendered twice (<code>episode_N_1</code> is the same trajectory with other camera poses and scene looks). The runs use all 100 per task: 10 epochs = 31,930 steps at global batch 64.</li><li>Launch: <code>docs/STEP_A_LAUNCH.md</code> sets up a fresh machine (environment, weights, data conversion, text cache) and trains the seven runs. <code>scripts/bench2dex/train_step_a.sh</code> (or <code>.sbatch</code> under SLURM) fits any GPU count and keeps global batch 64. Each run resumes on the GPU count it started with, and finished runs are marked done.</li></ul></td></tr>
-<tr><td>2026-12-08</td><td>Step A code committed (branch <code>prepretrain</code>, commit dd7a1f1)</td><td><p>The KV cache, view forcing and the step-A configs, written again and committed. They run on the 54-D joints and 10 per-sensor pads of tacpair_full: <code>bench2dex_b2d3_r0_tacpair_full</code>, <code>_rv0_vision_full</code>, <code>_r1_cache</code>, <code>_rv1_vision_cache</code>, <code>_r2_mforce</code>, <code>_r3_vforce</code>, <code>_r4_cache_mvforce</code>. The 96-D configs stay for step C.</p><p>Modality forcing now predicts the dropped touch&#x27;s future (<code>cross_modal_predict_pointmap: true</code>), so both forcings follow one rule: hide the current input, keep its future as a target.</p><p>Tests, in fp64 on a 4-layer model built from the real config:</p><ul><li>2 cached deploy calls equal one training forward (1e-10).</li><li>Hidden tokens equal tokens removed from the sequence, and hiding differs from a blank image.</li><li>Training hiding equals deploy hiding, with and without the cache.</li><li>Dropped touch gives the action of touch not passed, with and without the prediction.</li><li>With every feature off, R0, R2 and Rv0 are bit-identical to <code>794b3bf</code>: loss, every gradient over 3 steps, and the deploy action.</li><li>On the real views, the loader&#x27;s history frames are the earlier samples&#x27; frames, bit for bit.</li></ul><p>Smoke on one 32 GB RTX 5090 (12 local episodes, real 5B model, frozen base with LoRA, batch 1): all seven configs train 20 steps with finite losses at 19.6–20.3 GB, and R4 also under the Tillicum speed flags.</p><p>Not included: the AdamW split for tensors of 2^31 or more elements (only full fine-tunes on 1–2 GPUs need it). Added later the same day (2edcbf6).</p></td></tr>
+<tr><td>2026-12-09</td><td>R0np launched</td><td>A published claim is that proprio alone suffices on many contact-rich tasks, with touch needed only for some contact patterns. So the proprio-dropped and proprio-noise evals (90 chunks) were cancelled, and R0np trains instead: R0 with proprio_dropout 1.0, which zeroes the proprio token in training, validation and deploy. The token keeps its slot and the embodiment vector; actions stay deltas from the live joint state. Tillicum job 603949 started at 17:02, was at step 9,070 of 31,930 at 20:00 and finishes about 03:40 on 12-10. A vision-only run without proprio (Rv0np) would complete the 2 × 2; it is not launched.</td></tr>
+<tr><td>2026-12-09</td><td>Evals queued</td><td>135 chunks on klone, none started by 20:00: R0, R1, R2 and R3 with all inputs and with vision on the first call only; Rv0 with all inputs. Each set waits on a one-episode GPU smoke of the eval path; R1&#x27;s smoke also checks 0, 1 and 2 cached calls. New deploy flags: vision all|first (later calls hide every camera, head included) and proprio keep|drop|noise. Klone&#x27;s checkpoint partition gave the lab almost no slots today (low fairshare).</td></tr>
+<tr><td>2026-12-09</td><td>Five runs trained</td><td>R0, Rv0 and R2 finished at 11:50 (31,930 steps, about 10.5 h each on 8 × H200), R3 at 14:10 (10.6 h) and R1 at 17:02 (13.2 h): about 440 GPU-h. Each run&#x27;s last two checkpoints, config and stats went to the lab&#x27;s S3 bucket and to klone; optimizer states were not kept. Rv1 and R4 started at 11:48 on R0&#x27;s and Rv0&#x27;s nodes and were at steps 20,300 and 20,020 at 20:00 (0.69 step/s); both finish about 01:00 on 12-10.</td></tr>
+<tr><td>2026-12-09</td><td>Step A launched on Tillicum</td><td>From af68041 plus launcher fixes: R0, Rv0 and R2 at 01:16, R3 at 03:34, R1 at 03:50 after three failed starts; Rv1 and R4 queued behind R0 and Rv0. Fixes: GNU nproc honours OMP_NUM_THREADS, so the launcher gave each GPU 1 data worker (R0 and Rv0 requeued after 5 min); jobs sharing one HF datasets cache raced on its rename (now one cache per job); the flash-attention speed flag crashed R1&#x27;s history prefill on a 120 × 120 mask clash (off for cache runs); the shared scratch pool filled at 04:00 and failed R3&#x27;s step-1000 save, so run directories moved to the lab&#x27;s project space and optimizer state to node-local disk. R2 and R4 trained with cross_modal_predict_pointmap: true, as committed: the dropped touch&#x27;s future is predicted from vision. That settles the open point of 12-08; Design 3 now says so.</td></tr>
+<tr><td>2026-12-08</td><td>H200 smoke, 56-D format</td><td>R4, 30 steps on one H200 on Tillicum (job 600868, 19 min, completed). The first try crashed loading the pretrain: the warm-start map indexed GPU weights with a CPU index (fixed in d9ce97d, with a GPU test). After the fix, channels 18–33 of the pretrain load into 0–15 of the action encoder, action head and proprio encoder; losses finite, 1.55 / 1.15 / 1.23 at steps 10 / 20 / 30; the checkpoint saves. Step time is not representative: the job got 1 data worker. prepretrain now points at af68041, the launch guide included.</td></tr>
+<tr><td>2026-12-08</td><td>Reduced smoke, 56-D format</td><td>Committed as 2af781e on prepretrain-stepA. On a local RTX 5090: the real R4 config and b2d3 loader with the official VAE, a random 4-layer model, 30 AdamW steps. Batches are 56-D with channels 0–1 exactly 0; losses finite (6.38 to 4.67); only the Bench2Dex embedding row trains, the other two stay 0; 3 cached deploy calls give a 32 × 56 action with the padded channels exactly 0. Full test suite: 1,281 pass; the 15 failures also fail before this change. Still to do on one H200: the real-checkpoint warm start, memory and step time.</td></tr>
+<tr><td>2026-12-08</td><td>56-D slots and embodiment embedding</td><td>Code on prepretrain-stepA, not committed: the u56 layout in unified_slots.py, the pretrain34_to_u56 warm-start map, the embodiment embedding on the proprio token, configs/slots/iiwa7_sharpa_56.yaml in R0 and Rv0 (so in all 7 step A runs). New tests pass on CPU: test_u56_layout, test_embodiment_emb, and on the narrow R0 model test_step_a_u56 (zero init bit-identical; training equals deploy per robot with 2 cached calls, to 1e-10). The smoke test on one H200 needs rerunning in this format.</td></tr>
+<tr><td>2026-12-08</td><td>Format for step A; tiny VAE check</td><td>Step A now trains in the pretraining format: 56-D joint slots, the two-row touch layout, an embodiment embedding, one embodiment per micro-batch; Bench2Dex debugs it. The tiny Wan2.2 encoder taew2_2 (lightx2v/Autoencoders) was checked on 24 b2d windows against the official VAE: its latents are off by 1.5% (touch, current frame), 7% (touch, future), 5% and 10% (cameras) of the latent variance, and contact signals keep cosine 0.92; lighttaew2_2 matches worse. It would save about 0.3 s a step at batch 8 on an RTX 5090 (official with the speed flags: 76 ms touch + 235 ms cameras; tiny: 8 ms). Not adopted, because the pretrained video model was trained on the official latents. Open: this plan&#x27;s R2 predicts no future touch, but the committed R2 and R4 configs set cross_modal_predict_pointmap: true.</td></tr>
 <tr><td>2026-12-08</td><td>Training smokes</td><td><p>200 steps per config on one H200 with the Tillicum speed flags. All six configs train with finite losses and working validation, at a peak of 99.6 GiB. Median step: R0 1.02 s, R2 1.03 s, R3 1.03 s, R1 1.41 s, Rv0 0.91 s, Rv1 1.25 s. Forcing costs nothing and 2 past calls add 38%. One fix on the way: the history prefill now builds per-sample attention masks, because the flash-attention flag would have crashed R1 on Tillicum.</p><p>Finding, older than this work: torch 2.7&#x27;s foreach and fused AdamW index with 32-bit integers and corrupt memory on a tensor of 2^31 or more elements. ZeRO-1 steps each parameter group as one flat tensor per GPU. So every full fine-tune on 1 or 2 GPUs (6.05e9 and 3.0e9 elements) had a silently corrupt optimizer, and a vision smoke went NaN at step 3. Runs on 3 or more GPUs, including all Tillicum runs, were not affected. The trainer now splits AdamW&#x27;s parameters into groups below the limit when needed, at no memory cost.</p></td></tr>
 <tr><td>2026-12-07</td><td>GPU checks, real weights</td><td><p>On the trained tacpair_full run (step 20k), in fp32: hiding all 10 pads at deploy equals the no-touch path to 3e-8 (removing touch moves the action by about 1e-3); the keys and values a deploy call reads from its 2 past calls equal the training prefill of the same frames to 2e-6; history moves the action by 0.064. Both pass.</p><p>Finding, older than this work: in bf16, deploy composes the camera image in fp32 and training composes it in bf16. The composites differ by about one bf16 step, and the bf16 VAE turns that into vision latents about 9% apart (touch tokens are identical). This holds for the current frame in every run, so bf16 checks compare in fp32 only.</p></td></tr>
 <tr><td>2026-12-07</td><td>Step A code</td><td>View forcing in training and at deploy (hide), the KV cache (training prefill of the 2 past calls, deploy deque) and configs R1, Rv1, R3; not committed yet. On CPU, 2 cached deploy calls equal one training forward (fp64, to 1e-10) and hidden tokens equal tokens never passed; 458 tests pass. A training smoke on one 48 GB GPU ran out of memory, so the GPU smokes run on one H200.</td></tr>
@@ -304,7 +344,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin
 </tbody></table></div>
 </main>
 <footer>
-<p>Snapshot of the working plan doc, 7 December 2026. Results land on the <a href="../">architecture page</a> presets as evals finish; edit this file (<code>flexpi/plan/index.html</code>) to update the plan.</p>
+<p>Snapshot of the working plan doc, 9 December 2026. Results land on the <a href="../">architecture page</a> presets as evals finish; edit this file (<code>flexpi/plan/index.html</code>) to update the plan.</p>
 </footer>
 </body>
 </html>
