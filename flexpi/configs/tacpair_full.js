@@ -1,8 +1,7 @@
-// Our current model: tacpair_base with LoRA off (full fine-tuning).
+// tacpair_base with LoRA off (full fine-tuning). Our model until step A (2026-12-09); R0 is it in the 56-D format.
 FlexFig.config({
   id: 'tacpair_full',
   name: 'tacpair_full',
-  ours: true,
   settings: {touch: true, enc: 'per_sensor', rope: 'pair', emb: true, vra: true, adapt: 'full'},
   results: {sr: [25, 13, 10], lscr: .638, env: 'fixed'},
   control: 'vision_full',

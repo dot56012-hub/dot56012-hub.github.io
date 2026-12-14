@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlexPi architecture</title>
 <style>
-:root{color-scheme:light;--bg:#fff;--ink:#1f2328;--muted:#5f6670;--line:#d8dce1;--panel:#f6f7f9;--vis:#1f6fb4;--tac:#d62728;--act:#2a9d3a;--ext:#7b3fa0}
+:root{color-scheme:light;--bg:#fff;--ink:#1f2328;--muted:#5f6670;--line:#d8dce1;--panel:#f6f7f9;--vis:#1f6fb4;--dino:#0e98c7;--tac:#d62728;--act:#2a9d3a;--ext:#7b3fa0}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
 .band{padding:22px max(4vw,16px)}
@@ -45,7 +45,7 @@ dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;mar
 dt{color:var(--muted)}
 dd{margin:0}
 .kind{display:inline-block;width:12px;height:12px;margin-right:8px;background:var(--c)}
-.s-v{--c:var(--vis)}.s-t{--c:var(--tac)}.s-a{--c:var(--act)}.s-x{--c:var(--muted)}.s-e{--c:var(--ext)}
+.s-v{--c:var(--vis)}.s-d{--c:var(--dino)}.s-t{--c:var(--tac)}.s-a{--c:var(--act)}.s-x{--c:var(--muted)}.s-e{--c:var(--ext)}
 .mx{display:grid;gap:4px;align-items:center;font-size:13px;margin-top:10px}
 .mx .ch{text-align:center;line-height:1.2;color:var(--muted)}
 .mx .rh{padding-right:8px;white-space:nowrap}
@@ -87,7 +87,7 @@ code{font-size:.92em;overflow-wrap:anywhere}
 #fig .tk{stroke:var(--c);stroke-width:1}
 #fig .gone{opacity:.25;stroke-dasharray:3 3}
 #fig .wire{fill:none;stroke-width:2}
-#fig .w-v{stroke:var(--vis)}#fig .w-t{stroke:var(--tac)}#fig .w-a{stroke:var(--act)}#fig .w-x{stroke:var(--muted)}
+#fig .w-v{stroke:var(--vis)}#fig .w-d{stroke:var(--dino)}#fig .w-t{stroke:var(--tac)}#fig .w-a{stroke:var(--act)}#fig .w-x{stroke:var(--muted)}
 #fig .flow{stroke-dasharray:6 5;animation:fl .9s linear infinite}
 @keyframes fl{to{stroke-dashoffset:-11}}
 @media(prefers-reduced-motion:reduce){#fig .flow{animation:none}}
@@ -113,8 +113,8 @@ footer a{color:var(--vis)}
 <header class="band" style="padding-bottom:8px">
  <div class="wrap">
   <h1>FlexPi architecture</h1>
-  <p class="lede">Vision and fingertip touch run through one Wan2.2 video expert as separate token streams. They meet each other, and the action expert, only in the 16 middle layers. Each button below changes one setting and redraws the figure; a preset sets all of them at once.</p>
-  <p class="lede" style="margin-top:6px">The step-A runs R0–R5, Rv0, Rv1 and R0np are explained in the <a href="plan/">pretraining plan for the week of 7 December 2026</a>.</p>
+  <p class="lede">Vision and fingertip touch run through a Wan2.2 video expert as separate token streams. They meet each other, and the action expert, only in the 16 middle layers. In our best model, R0sep-0D, touch has its own expert (a full-weight twin of every block) and the cameras also give DINOv3 features. Each button below changes one setting and redraws the figure; a preset sets all of them at once.</p>
+  <p class="lede" style="margin-top:6px">The step-A runs R0–R5, Rv0, Rv1 and R0np are explained in the <a href="plan/">pretraining plan for the week of 7 December 2026</a>. The separate-touch-expert runs (R0sep, R2sep, R0sep-0D) and MF3 / MF3-V followed from 2026-12-10.</p>
   <nav class="sheet-links" aria-label="Project spreadsheets">
    <a data-sheet="results" href="https://docs.google.com/spreadsheets/d/1SNAbfrHa8mRULqnQJnGQDTMM5m7gEsodlAQKHA-HcoQ/edit#gid=0">Bench2Dex results</a>
    <a data-sheet="datasets" href="https://docs.google.com/spreadsheets/d/15mVkc6lDcEn7obWkw6AUj3Bv_-_V5zw_eQNv_4jKtI0/edit#gid=619951">Datasets</a>
@@ -130,9 +130,10 @@ footer a{color:var(--vis)}
  <div class="wrap">
   <p class="hint">Scroll sideways to see the whole figure. Click a block for details.</p>
   <figure>
-   <div class="scroll"><svg id="fig" viewBox="0 0 1120 566" role="img" aria-label="FlexPi architecture: camera and fingertip touch tokens share a Wan2.2 video expert; the action expert reads them in layers 7 to 22"></svg></div>
+   <div class="scroll"><svg id="fig" viewBox="0 0 1120 566" role="img" aria-label="FlexPi architecture: camera and fingertip touch tokens run through a Wan2.2 video expert, or touch through its own expert; the action expert reads them in layers 7 to 22"></svg></div>
    <div class="legend">
     <span><i style="background:var(--vis)"></i>vision</span>
+    <span><i style="background:var(--dino)"></i>DINO</span>
     <span><i style="background:var(--tac)"></i>touch</span>
     <span><i style="background:var(--act)"></i>action</span>
     <span><i style="background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px);border:1px solid var(--muted)"></i>noised tokens</span>
@@ -226,8 +227,8 @@ footer a{color:var(--vis)}
 
 <footer class="band">
  <div class="wrap">
-  <p style="margin:0 0 4px">Drawn from the FlexPi configs (<code>configs/task/bench2dex_b2d3_*.yaml</code>, <code>configs/model/flexpi_tactile.yaml</code>) and model code (<code>src/flexpi/models/{mot,flexpi,backbone}.py</code>, <code>helpers/{history,view_forcing}.py</code>), checked 2026-12-08.</p>
-  <p style="margin:0">Each preset is one file in <code>configs/</code>. To add a preset or a new setting, see <a href="https://github.com/dot56012-hub/dot56012-hub.github.io/tree/main/flexpi#readme">the README</a>. Link to a preset with its id after #, for example <code>#tacpair-full</code>.</p>
+  <p style="margin:0 0 4px">Drawn from the FlexPi configs (<code>configs/task/bench2dex_b2d3_*.yaml</code>, <code>configs/model/flexpi_tactile.yaml</code>) and model code (<code>src/flexpi/models/{mot,flexpi,backbone}.py</code>, <code>helpers/{history,view_forcing,tactile_expert,flex_joint}.py</code>), checked 2026-12-13.</p>
+  <p style="margin:0">Each preset is one file in <code>configs/</code>. To add a preset or a new setting, see <a href="https://github.com/dot56012-hub/dot56012-hub.github.io/tree/main/flexpi#readme">the README</a>. Link to a preset with its id after #, for example <code>#r0sep0d</code>; without one the page opens on our best model.</p>
  </div>
 </footer>
 

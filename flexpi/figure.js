@@ -11,9 +11,9 @@ let FILE = 'figure.js', BUILTIN = true;
 const problem = m => { PROBLEMS.push(m); console.warn('[FlexFig] ' + m); };
 
 /* Blocks of the figure. A setting option or a config can mark any of them (badge + detail rows). */
-const BLOCKS = ['ctx','in_v','in_t','in_a','vae','inproj','tok_v','tok_t','tok_a','outer','joint','exp_v','exp_a','out_v','out_t','out_a'];
-const ANCHOR = {cache:[930,584],ctx:[928,18],in_v:[212,104],in_t:[200,250],in_a:[186,396],vae:[328,106],inproj:[328,404],tok_v:[474,98],tok_t:[474,238],
-  tok_a:[474,398],outer:[930,108],joint:[812,482],exp_v:[764,500],exp_a:[930,500],out_v:[1104,120],out_t:[1104,266],out_a:[1104,404]};
+const BLOCKS = ['ctx','in_v','in_t','in_a','dino','vae','inproj','tok_v','tok_d','tok_t','tok_a','outer','joint','exp_v','exp_t','exp_a','out_v','out_t','out_a'];
+const ANCHOR = {cache:[930,584],ctx:[928,18],in_v:[212,104],in_t:[200,250],in_a:[186,396],dino:[328,104],vae:[328,106],inproj:[328,404],tok_v:[474,98],tok_d:[474,98],tok_t:[474,238],
+  tok_a:[474,398],outer:[930,108],joint:[812,482],exp_v:[764,500],exp_t:[764,500],exp_a:[930,500],out_v:[1104,120],out_t:[1104,266],out_a:[1104,404]};
 
 function checkMarks(m, where) {
   if (m == null) return;
@@ -56,6 +56,10 @@ window.FlexFig = {setting, config, study, load, BLOCKS};
 
 /* ── Built-in settings: these change the drawing below ─────────────────── */
 const TOUCH_OFF = s => !s.touch;
+// DINO (R0sep-0D, 2026-12-12): DINOv3 features of each camera as a second vision token group, through the vision blocks.
+setting({key:'dino', group:'Vision stream', label:'DINO features', default:false,
+  options:[{value:false,label:'off'},{value:true,label:'DINOv3, through the vision blocks', disabledWhen:s => s.touch && !s.vra, fallback:false,
+    caption:'DINO stream (as in the FlexPi pretrain): a frozen DINOv3 ViT-B/16 encodes each camera image at 5 of the 9 frames (now, then every 0.4 s). Its 14×14 patch grid is pixel-unshuffled to 7×7 per camera, so 147 DINO tokens per frame join the 120 camera-latent tokens. DINO tokens are vision: they run the video expert’s blocks, attend RGB with full 3-D RoPE and touch with time-only RoPE, and their 4 future frames are denoised with an x0 head (shift 6, weight 1). The current DINO frame is one more anchor the action reads, and j_d is tied to j_v.'}]});
 setting({key:'touch', group:'Touch stream', label:'Touch input', default:true,
   options:[{value:true,label:'on'},{value:false,label:'off'}]});
 setting({key:'enc', group:'Touch stream', label:'Touch encoding', default:'per_sensor', disabledWhen:TOUCH_OFF,
@@ -66,6 +70,17 @@ setting({key:'emb', group:'Touch stream', label:'Touch embeddings', default:true
   options:[{value:false,label:'none'},{value:true,label:'modality + cell'}]});
 setting({key:'vra', group:'Touch stream', label:'Vision reads touch', default:true, disabledWhen:TOUCH_OFF,
   options:[{value:true,label:'yes'},{value:false,label:'no (VideoClean)'}]});
+// Separate touch expert (2026-12-10): a full-weight touch twin of every video-expert block.
+const TWIN = 'Separate touch expert: each of the 30 video-expert blocks gets a full-weight touch twin (own AdaLN modulation, norms, self-attention, cross-attention and FFN; 4.9 B parameters in all). Touch tokens run only through the twins, vision tokens only through the video blocks. The attention is unchanged: in layers 7–22 both experts’ queries, keys and values meet in one attention, and in the outer layers touch reads only touch, so there it is a tower of its own.';
+const notFull = s => s.adapt !== 'full';
+setting({key:'texp', group:'Touch stream', label:'Touch weights', default:'shared', disabledWhen:TOUCH_OFF,
+  options:[{value:'shared',label:'video expert (shared)'},
+    {value:'zero',label:'own expert, zero init', disabledWhen:notFull, fallback:'shared',
+      caption:TWIN + ' Zero init: Wan’s own initialization with the three residual output projections (self-attention, cross-attention, last FFN layer) zeroed, so every touch block starts as the identity.'},
+    {value:'copy',label:'own expert, copy of vision', disabledWhen:notFull, fallback:'shared',
+      caption:TWIN + ' Copy init: each touch block starts as a copy of the vision block at its depth, so step 0 equals the shared-weight model.'},
+    {value:'ckpt',label:'own expert, from R0sep-0D', disabledWhen:notFull, fallback:'shared',
+      caption:TWIN + ' Warm start (MF3, MF3-V): the touch tower, meaning the 30 touch blocks plus the touch patch embedding, head and embeddings, is loaded from R0sep-0D’s final checkpoint (step 31,930); everything else starts from the FlexPi pretrain as usual.'}]});
 setting({key:'adapt', group:'Training and inference', label:'Video expert', default:'full',
   options:[{value:'shared',label:'LoRA r64, shared'},{value:'split',label:'LoRA r64 per stream',disabledWhen:TOUCH_OFF,fallback:'shared'},{value:'full',label:'full fine-tune'}]});
 setting({key:'mode', group:'Training and inference', label:'Regime', default:'train', preset:false,
@@ -82,13 +97,17 @@ setting({key:'slots', group:'Before pretraining', label:'Action format', default
   options:[{value:'b2d',label:'54-D joints'},{value:'u56',label:'56-D slots + robot vector', marks:{ctx:{tag:'robot vector'}},
     caption:'Pretraining format (2026-12-08): actions and proprio use one 56-D joint layout for every robot: grippers 0–1, left arm 2–8, right arm 9–15, left hand 16–35, right hand 36–55 (20 slots per hand). Bench2Dex fills 54 channels and pads the grippers (zero in and out, no loss). The pretrain’s channels 18–33 (grippers, then 7 arm joints per side) warm-start channels 0–15. A learned vector per robot (iiwa7 + Sharpa, YAM + grippers, arm + AgiBot hand), zero-initialized, is added to the proprio token. Touch uses the hand row of a two-row pad layout, so Bench2Dex keeps its 40 touch tokens at the same positions. TouchWAM’s 96-D slots and 67 regions are parked.'}]});
 setting({key:'hist', group:'Before pretraining', label:'Past frames', default:0,
-  options:[{value:0,label:'none'},{value:2,label:'KV cache, 2 calls',
+  options:[{value:0,label:'none'},{value:2,label:'KV cache, 2 calls', disabledWhen:s => s.dino, fallback:0,
     caption:'KV cache: the sequence is still now + 2 future frames. Beside it, the keys and values of the two previous calls’ now-tokens (0.8 s and 1.6 s back) sit in a cache that only the action reads, in layers 7–22. A past frame reads only its own frame, so its keys and values are the same whether it is current or past: deploy keeps them from earlier calls, training computes them from the loader’s past frames, and the two agree exactly.'}]});
 setting({key:'mforce', group:'Before pretraining', label:'Modality forcing', default:'off', disabledWhen:TOUCH_OFF,
   options:[{value:'off',label:'off'},{value:'drop50',label:'touch input dropped in 50%', marks:{in_t:{tag:'drop 50%'}},
-    caption:'Modality forcing: in 50% of training samples the whole touch input is dropped. Its now-tokens are masked out (never blanked, since a blank pad means no contact), and its future is still denoised and takes its loss, predicted from vision. One model then also runs without touch.'}]});
+    caption:'Modality forcing: in 50% of training samples the whole touch input is dropped. Its now-tokens are masked out (never blanked, since a blank pad means no contact), and its future is still denoised and takes its loss, predicted from vision. One model then also runs without touch.'},
+    {value:'mf3',label:'RGB, DINO, touch: 0.5 each', disabledWhen:s => !s.dino, fallback:'off', marks:{in_v:{tag:'drop 50% each'}, in_t:{tag:'drop 50%'}},
+      caption:'Modality forcing over three streams (MF3, 2026-12-13): RGB, DINO and touch are each dropped in 50% of training samples, independently. A dropped stream’s now-tokens are masked out and its future is still denoised and takes its loss. If all three are drawn absent, one is put back at random, so 1 sample in 6 has no camera stream at all. One model then runs with any subset of the three.'},
+    {value:'mf3v',label:'same, RGB or DINO always kept', disabledWhen:s => !s.dino, fallback:'off', marks:{in_v:{tag:'one always kept'}, in_t:{tag:'drop 50%'}},
+      caption:'MF3-V (2026-12-13): MF3, but no sample loses both camera streams. When RGB and DINO are both drawn absent, one of them is put back at random, so RGB alone is present in 3/8 of samples, DINO alone in 3/8 and both in 1/4. Touch is dropped in 50%, independently.'}]});
 setting({key:'vforce', group:'Before pretraining', label:'View forcing', default:'off',
-  options:[{value:'off',label:'off'},{value:'on',label:'pad, hand, wrist cams at 0.5', marks:{in_v:{tag:'view forcing'}, in_t:{tag:'view forcing'}},
+  options:[{value:'off',label:'off'},{value:'on',label:'pad, hand, wrist cams at 0.5', disabledWhen:s => s.dino, fallback:'off', marks:{in_v:{tag:'view forcing'}, in_t:{tag:'view forcing'}},
     caption:'View forcing: in training, one random pad, one random hand’s pads and each wrist camera are each hidden with probability 0.5, drawn independently per sample. A hidden unit’s now-tokens are masked out and its future is still predicted from the other views. At deploy a lost pad or camera is masked the same way.'}]});
 setting({key:'prop', group:'Before pretraining', label:'Proprio input', default:'on',
   options:[{value:'on',label:'on'},{value:'off',label:'off (blanked)', marks:{ctx:{tag:'no proprio'}},
@@ -141,8 +160,13 @@ function marks() {
 }
 
 /* ── Text helpers ──────────────────────────────────────────────────────── */
+const SEP = v => !!(v.touch && v.texp && v.texp !== 'shared');   // touch has its own expert
+const DN = v => !!v.dino;                                          // DINO stream
+const MF = v => v.touch && v.dino && (v.mforce === 'mf3' || v.mforce === 'mf3v') ? v.mforce : '';   // forcing over RGB, DINO, touch
+const INIT = {zero:'zero init', copy:'copy of vision', ckpt:'from R0sep-0D'};
+const VIS = v => DN(v) ? 'RGB and DINO' : 'vision';
 const ads = v => v.adapt === 'full' ? 'fully fine-tuned' : v.adapt === 'split' ? 'LoRA r64 per stream' : v.touch ? 'shared LoRA r64' : 'LoRA r64';
-const adl = v => v.adapt === 'full' ? 'No LoRA: every weight of the video expert trains' + (v.touch ? '; vision and touch share all of them.' : '.')
+const adl = v => v.adapt === 'full' ? 'No LoRA: every weight of the video expert trains' + (SEP(v) ? '; touch tokens use the touch expert, which trains fully too.' : v.touch ? '; vision and touch share all of them.' : '.')
   : v.adapt === 'split' ? 'Vision tokens: LoRA r64 on attention. Touch tokens: their own LoRA r64 on attention and FFN (RoutedLoRALinear).'
   : 'LoRA r64 (α 64) on attention; base weights frozen' + (v.touch ? '; touch tokens use the vision adapter.' : '.');
 const AD = v => v.slots === 'u56' ? 56 : 54;              // action / proprio width
@@ -160,14 +184,24 @@ const DET = {
     ...(v.hist && v.prop !== 'off' ? [['Past frames','each past frame is prefilled with the proprio of its own time, as it was when that frame was the current one']] : [])]}),
   in_v: v => ({t:'Cameras', s:'v', rows:[['Views','stereo-left head camera and both wrist cameras (also given to GR00T)'],['Sizes','480×640 → head 256×320, wrists 128×160'],['Composite','T-shape 384×320 (tshape_384x320)'],['Window','33 frames at 20 Hz; video keeps every 4th, so 9 frames over 1.6 s'],
     ...(v.hist ? [['Past','the current frames of the previous 2 calls (16 and 32 steps back), each encoded on its own like the current frame; at an episode start the first frame is repeated']] : []),
+    ...(DN(v) ? [['DINO','each camera image also goes, on its own, through a frozen DINOv3 ViT-B/16 at frames 0, 2, 4, 6, 8 of the 9 (see the DINOv3 block)']] : []),
+    ...(MF(v) === 'mf3' ? [['Presence','RGB and DINO are each dropped in 50% of training samples, independently of each other and of touch; if all three streams are drawn absent one is put back at random, so 1 sample in 6 has no camera stream. A dropped stream’s now-tokens are masked out and its future is still predicted']]
+      : MF(v) === 'mf3v' ? [['Presence','RGB and DINO are each dropped in 50% of training samples, but never both: when both are drawn absent one is put back at random (RGB alone 3/8, DINO alone 3/8, both 1/4). A dropped stream’s now-tokens are masked out and its future is still predicted']] : []),
     ...(v.vforce === 'on' ? [['View forcing','each wrist camera is hidden with probability 0.5 per training sample, independently: its tile is blanked before the VAE and its tokens are masked out. The head camera is always present']] : [])]}),
+  dino: v => !DN(v) ? {t:'DINO encoder', s:'d', p:'DINO is off: the cameras go only through the VAE.'} :
+    {t:'DINOv3 encoder', s:'d', rows:[['Model','DINOv3 ViT-B/16 (vit_base_patch16_dinov3.lvd1689m), 768-d, frozen'],
+      ['Input','each camera image on its own (head and both wrists), the same frames the VAE gets'],
+      ['Frames','5 of the 9: temporal stride 2, keeping the farthest frame (now, +0.4, +0.8, +1.2, +1.6 s)'],
+      ['Grid','14×14 patches per camera → 2×2 pixel-unshuffle → 7×7 × 3072 per camera'],
+      ['Weights','the FlexPi pretrain (rgb-preview) is RGB + DINO, so its DINO embedder and head load as trained']]},
   in_t: v => !v.touch ? {t:'Touch input', s:'t', p:'Touch is off: no touch tokens and no touch loss (p_present_pointmap = 0).'} :
     {t:'Fingertip touch', s:'t', rows:[['Sensors', two(v) ? '10 fingertip pads per robot (Sharpa on iiwa7, Wuji on UR5), 5 per hand' : '10 Sharpa elastomer pads, 5 per hand'],['Raw','240×240 tacmap per pad, 20 Hz'],
       ...(v.enc === 'composite' ? [['Resize','128×128 per pad'],['Encode','tiled 2×5 (row 1 left hand, row 2 right; thumb → little) into one 256×640 image, one VAE pass']]
         : [['Resize','64×64 per pad (as good as 128 in the linear probe)'],['Encode','each pad through the VAE on its own'],['Order','L little … L thumb, R thumb … R little: hands mirrored, thumbs meet in the middle']]),
       ...(U(v) ? [['Layout','the hand row of the two-row pad layout (rows 2–3 are kept for 4 gripper pads, not built yet), so the 10 pads keep the positions of the 54-D runs']] : []),
       ['Contact','about 10% of frames; one contact covers about 28% of a pad'],
-      ['Presence', v.mforce === 'drop50' ? 'the whole touch input is dropped in 50% of training samples: now-tokens masked out, future still predicted (cross_modal_predict_pointmap)' : 'always present in training (p_present_pointmap 1.0)'],
+      ['Presence', MF(v) ? 'the whole touch input is dropped in 50% of training samples, independently of RGB and DINO: now-tokens masked out, future still predicted (cross_modal_predict_pointmap)'
+        : v.mforce === 'drop50' ? 'the whole touch input is dropped in 50% of training samples: now-tokens masked out, future still predicted (cross_modal_predict_pointmap)' : 'always present in training (p_present_pointmap 1.0)'],
       ...(v.vforce === 'on' ? [['View forcing','one random pad is hidden with probability 0.5 and one random hand’s 5 pads with probability 0.5, independently: their now-tokens are masked out and their future is still predicted']] : [])]},
   in_a: v => ({t:'Action chunk', s:'a', rows:[['Length','32 steps (1.6 s at 20 Hz)'],
     ['Values', U(v)
@@ -181,7 +215,14 @@ const DET = {
   inproj: v => ({t:'Action input projection', s:'a', rows:[['Map',`linear, ${AD(v)} → 1024 per action step`],
     ...(U(v) ? [['Init','channels 0–15 load the FlexPi pretrain’s channels 18–33 (grippers, then 7 arm joints per side), here and in the action head and proprio encoder; the hand channels start new']] : []),
     ['Flow time','enters every block through adaLN modulation']]}),
-  tok_v: v => ({t:'Vision tokens', s:'v', rows:[['Patchify','1×2×2 → 12×10 = 120 per latent frame (head 8×10, each wrist 4×5)'],...pastRow(v),['Now','first latent, kept clean: the anchor every stream can read'],['Future','2 latents, noised (shift 6) and denoised: the video-prediction loss'],['RoPE','3-D (time, row, column) on the 12×10 grid']]}),
+  tok_v: v => ({t:DN(v) ? 'RGB (camera-latent) tokens' : 'Vision tokens', s:'v', rows:[['Patchify','1×2×2 → 12×10 = 120 per latent frame (head 8×10, each wrist 4×5)'],...pastRow(v),['Now','first latent, kept clean: the anchor every stream can read'],['Future','2 latents, noised (shift 6) and denoised: the video-prediction loss'],['RoPE','3-D (time, row, column) on the 12×10 grid']]}),
+  tok_d: v => !DN(v) ? {t:'DINO tokens', s:'d', p:'None: DINO is off.'} : {t:'DINO tokens', s:'d', rows:[
+    ['Embed','dino_embedder, 3072 → 3072: 7×7 = 49 tokens per camera, 147 per frame'],
+    ['Frames','5: now (kept clean, an anchor like the camera now-tokens) and 4 future frames, noised (shift 6) and denoised'],
+    ['Total','5 × 147 = 735 tokens, next to the 3 × 120 = 360 camera-latent tokens; the sequence order is [RGB ‖ DINO ‖ touch ‖ action]'],
+    ['Weights','the video expert’s vision blocks, like the camera tokens' + (SEP(v) ? ', never the touch expert' : '')],
+    ['RoPE','3-D (time, row, column) like the camera tokens; time is the DINO frame index 0–4, the pretrain’s convention'],
+    ['Presence', MF(v) ? 'dropped in 50% of training samples (see the cameras block); a dropped DINO stream’s now-tokens are masked out and its future is still predicted' : 'always present (p_present_dino 1.0)']]},
   tok_t: v => !v.touch ? {t:'Touch tokens', s:'t', p:'None: touch is off.'} : {t:'Touch tokens', s:'t', rows:[
     ['Patchify', v.enc === 'composite' ? 'own pt_patch_embedding: 256×640 image → 8×20 = 160 per latent frame, more than the 120 vision tokens' : 'own pt_patch_embedding: 2×2 tokens per pad → 2×20 = 40 per latent frame'],
     ['Total', (n => `3 × ${n} = ${3 * n} (now + 2 future)`)(v.enc === 'composite' ? 160 : 40)],
@@ -198,19 +239,34 @@ const DET = {
       ['Deploy','each call keeps its prefill (kv_entry) in a 2-entry queue, cleared at reset; on the first calls the oldest entry repeats. Execution horizon 16 = one step back'],
       ['Cost','the action reads 320 more keys per joint layer at deploy; no extra prefill']]}),
   tok_a: v => ({t:'Action tokens', s:'a', rows:[['Count','32, one per step'],['Noise','flow matching, shift 1'],['Mask','full attention within the chunk']]}),
-  outer: v => ({t:'Outer layers 0–6 and 23–29', s:'x', p:'14 of 30 layers (HBridge, bottom and top ratio 0.25). Each stream attends only to itself: vision to vision, touch to touch, action to action. Text and proprio still enter through cross-attention.', rows:[]}),
+  outer: v => ({t:'Outer layers 0–6 and 23–29', s:'x', p:'14 of 30 layers (HBridge, bottom and top ratio 0.25). Each stream attends only to itself: ' + (DN(v) ? 'RGB to RGB, DINO to DINO' : 'vision to vision') + ', touch to touch, action to action. Text and proprio still enter through cross-attention.'
+    + (SEP(v) ? ' Touch runs on the touch expert’s weights here, so in these 14 layers touch is a separate tower.' : ''), rows:[]}),
   joint: v => ({t:'Joint layers 7–22', s:'x', p:'16 layers with one masked attention over every stream. Each expert keeps its own weights; they share the attention (24 heads × 128).',
-    rows:[...(v.touch ? [['Vision ↔ touch', (v.vra ? 'both directions' : 'touch reads vision; vision never reads touch') + '; ' + (v.rope === 'pair' ? 'time-only RoPE for these pairs' : 'shared RoPE grid, touch on camera cells')]] : []),
-      ['Action reads','the now-tokens of ' + (v.touch ? 'vision and touch' : 'vision') + (v.hist ? ', and those of the 2 previous calls' : '') + '; future tokens only when j_v' + (v.touch ? ' / j_p' : '') + ' = 1' + (v.touch && v.jtie ? ' (j_p = j_v)' : '')],
+    rows:[...(DN(v) ? [['RGB ↔ DINO','both directions, full 3-D RoPE; DINO counts as vision for everything else']] : []),
+      ...(v.touch ? [['Vision ↔ touch', (v.vra ? 'both directions' : 'touch reads vision; vision never reads touch') + '; ' + (v.rope === 'pair' ? 'time-only RoPE for these pairs' : 'shared RoPE grid, touch on camera cells')]] : []),
+      ...(SEP(v) ? [['Weights','each token computes its queries, keys, values, output and FFN with its own expert: touch with the touch twin, ' + VIS(v) + ' with the video block. The attention over them is one']] : []),
+      ['Action reads','the now-tokens of ' + (v.touch ? VIS(v) + ' and touch' : VIS(v)) + (v.hist ? ', and those of the 2 previous calls' : '') + '; future tokens only when j_v' + (DN(v) ? ' / j_d' : '') + (v.touch ? ' / j_p' : '') + ' = 1' + (DN(v) || (v.touch && v.jtie) ? ' (' + [DN(v) && 'j_d', v.touch && v.jtie && 'j_p'].filter(Boolean).join(' and ') + ' = j_v)' : '')],
       ...(v.hist ? [['Past tokens','read only their own frame (vision ⇄ touch of the same instant). Current-frame tokens never read them, so a frame’s keys and values are the same whether it is current or past, and the cache across calls is exact']] : []),
-      ...(v.mforce === 'drop50' || v.vforce === 'on' ? [['Dropped or hidden','per sample, the now-tokens of a dropped stream or a hidden pad or camera are cut from every row and column of the mask, in every layer (each keeps only its own diagonal); their future tokens stay and are predicted from the rest']] : []),
+      ...(v.mforce === 'drop50' || MF(v) || v.vforce === 'on' ? [['Dropped or hidden','per sample, the now-tokens of a dropped stream or a hidden pad or camera are cut from every row and column of the mask, in every layer (each keeps only its own diagonal); their future tokens stay and are predicted from the rest']] : []),
       ['Nobody reads','the action tokens']]}),
-  exp_v: v => ({t:'Video expert', s:'v', rows:[['Model','Wan2.2-TI2V-5B DiT: 30 layers, d 3072, FFN 14336'],['Tokens', v.touch ? 'vision and touch, through the same weights (touch keeps its own patch embedding and head)' : 'vision'],['Training', adl(v)],['Init','FlexPi pretrain, flexpi-pretrain-rgb-preview (step 270k)']]}),
+  exp_v: v => ({t:'Video expert', s:'v', rows:[['Model','Wan2.2-TI2V-5B DiT: 30 layers, d 3072, FFN 14336'],
+    ['Tokens', SEP(v) ? VIS(v) + ' only; touch has its own expert (see the touch expert block)' : v.touch ? VIS(v) + ' and touch, through the same weights (touch keeps its own patch embedding and head)' : VIS(v)],
+    ['Training', adl(v)],['Init','FlexPi pretrain, flexpi-pretrain-rgb-preview (step 270k)' + (DN(v) ? ', an RGB + DINO model' : '')]]}),
+  exp_t: v => !SEP(v) ? {t:'Touch expert', s:'t', p:v.touch ? 'None: touch tokens run through the video expert’s blocks (Touch weights = shared).' : 'Touch is off.'} :
+    {t:'Touch expert', s:'t', rows:[['Blocks','30, each a full twin of the video block at its depth: own AdaLN modulation, norms, self-attention q/k/v/o, cross-attention and FFN (DiTBlock, d 3072, FFN 14336)'],
+      ['Size','4.9 B parameters, on top of the 5 B video expert'],
+      ['Routing','the touch tokens (the trailing group of the video-expert sequence) run only through these blocks; ' + VIS(v) + ' tokens only through the video blocks'],
+      ['Init', v.texp === 'zero' ? 'zero: Wan’s initialization with self_attn.o, cross_attn.o and ffn[2] zeroed, so each touch block starts as the identity (all-zero weights would not train)'
+        : v.texp === 'copy' ? 'copy: each touch block is a copy of the pretrained vision block at its depth, so step 0 equals the shared-weight model'
+        : 'from R0sep-0D: the 30 touch blocks and the touch patch embedding, head and embeddings of R0sep-0D’s final checkpoint (step 31,930), which trained them from zero init on these tasks. The rest of the model starts from the FlexPi pretrain'],
+      ['Training','fully trained with the rest of the model']]},
   exp_a: v => ({t:'Action expert', s:'a', rows:[['Model','ActionDiT: 30 layers, d 1024, FFN 4096'],['Attention','24 heads × 128, the same layout as the video expert, so the two share one attention'],['Training','always fully trained, with the proprio encoder' + (v.touch ? ' and the touch patch embedding and head' : '')]]}),
-  out_v: v => ({t:'Future video', s:'v', rows:[['Head','video head → flow velocity for the 2 future latents'],['Loss','flow matching, weight 1, on every training sample'],
+  out_v: v => ({t:DN(v) ? 'Future RGB and DINO' : 'Future video', s:'v', rows:[['Head','video head → flow velocity for the 2 future latents'],['Loss','flow matching, weight 1, on every training sample'],
+    ...(DN(v) ? [['DINO head','proj_out → the clean DINO features (x0) of the 4 future DINO frames; flow matching shift 6, weight 1 (lambda_dino), on every sample']] : []),
+    ...(MF(v) ? [['Dropped stream','a dropped RGB or DINO stream’s future stays a target, predicted from the streams that are present']] : []),
     ...(v.vforce === 'on' ? [['Hidden camera','the future of a hidden wrist camera stays a target, predicted from the other views']] : []),['Deploy','not generated']]}),
   out_t: v => !v.touch ? {t:'Future touch', s:'t', p:'Touch is off.'} : {t:'Future touch', s:'t', rows:[['Head','pt_head → flow velocity for the 2 future touch latents'],
-    ['Loss', 'flow matching, weight 1 (lambda_tactile), on every training sample' + (v.mforce === 'drop50' ? ', including the 50% whose touch input is dropped: there the future touch is predicted from vision' : '')],
+    ['Loss', 'flow matching, weight 1 (lambda_tactile), on every training sample' + (v.mforce === 'drop50' || MF(v) ? ', including the 50% whose touch input is dropped: there the future touch is predicted from ' + (MF(v) ? 'the streams that are present' : 'vision') : '')],
     ...(v.vforce === 'on' ? [['Hidden pad','the future of a hidden pad stays a target, predicted from the other pads and vision']] : []),['Deploy','not generated']]},
   out_a: v => ({t:'Action chunk out', s:'a', rows:[['Output', U(v) ? '32 × 56 slots; the 54 filled ones are de-normalized and added to qpos_t' : '32 × 54 joint deltas, de-normalized and added to qpos_t'],['Deploy','10 flow steps; the first 16 actions (0.8 s) run, then the policy is queried again'],
     ['Loss', 'flow matching, weight 1' + (U(v) ? ', averaged over the filled slots only' : '')]]})
@@ -223,7 +279,7 @@ const T = (x, y, s, c = 'sub', a = 'start') => `<text x="${x}" y="${y}" class="$
 const R = (x, y, w, h, c, rx = 6, sty = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="${c}"${sty ? ` style="${sty}"` : ''}/>`;
 const W = (x1, y1, x2, y2, s, f) => `<path d="M${x1} ${y1}L${x2} ${y2}" class="wire w-${s}${f ? ' flow' : ''}" marker-end="url(#ah-${s})"/>`;
 const blk = (id, s, inner, dim) => `<g class="blk s-${s}${st.sel === id ? ' sel' : ''}${dim ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(DET[id](cur()).t)}">${inner}</g>`;
-const COL = {v:'var(--vis)', t:'var(--tac)', a:'var(--act)', x:'var(--muted)'};
+const COL = {v:'var(--vis)', d:'var(--dino)', t:'var(--tac)', a:'var(--act)', x:'var(--muted)'};
 const DEFS = '<defs>' + Object.entries(COL).map(([k, c]) => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:${c}"/></marker>`
   + `<pattern id="grid-${k}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:${c}"/><path d="M6 0V6H0" style="fill:none;stroke:#fff;stroke-opacity:.6"/></pattern>`
   + `<pattern id="hatch-${k}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" style="fill:color-mix(in srgb,${c} 14%,#fff)"/><line x1="0" y1="0" x2="0" y2="5" style="stroke:${c};stroke-width:2"/></pattern>`).join('')
@@ -233,7 +289,9 @@ const mid = k => Y[k] + H[k] / 2;
 const cam = (x, y) => R(x, y, 60, 48, 'box', 3) + `<polygon points="${x+6},${y+44} ${x+54},${y+44} ${x+46},${y+28} ${x+14},${y+28}" style="fill:color-mix(in srgb,var(--vis) 30%,#fff)"/>`
   + `<rect x="${x+21}" y="${y+20}" width="8" height="10" rx="1" style="fill:var(--vis)"/><circle cx="${x+39}" cy="${y+25}" r="4.5" style="fill:var(--vis)"/>`
   + [0, 30].map(d => R(x + d, y + 48, 30, 24, 'box', 3) + `<path d="M${x+d+8} ${y+72}Q${x+d+15} ${y+55} ${x+d+22} ${y+72}" style="fill:color-mix(in srgb,var(--vis) 40%,#fff)"/>`).join('');
-const tagOf = (k, v) => v.adapt === 'full' ? '' : v.adapt === 'split' ? (k === 'v' ? 'vision LoRA' : 'touch LoRA') : (v.touch ? 'shared LoRA' : 'LoRA');
+const tagOf = (k, v) => SEP(v) ? (k === 't' ? 'own expert' : '') : v.adapt === 'full' ? '' : v.adapt === 'split' ? (k === 'v' ? 'vision LoRA' : 'touch LoRA') : (v.touch ? 'shared LoRA' : 'LoRA');
+// token frames at x 348–474: the first (now) kept clean, the rest noised; future frames fade in deploy
+const frames = (top, h, n, w, step, sk, dep) => { let q = ''; for (let i = 0; i < n; i++) q += `<rect x="${348 + i * step}" y="${top}" width="${w}" height="${h}" rx="2" class="tk${i && dep ? ' gone' : ''}" style="fill:url(#${i ? 'hatch' : 'grid'}-${sk})"/>`; return q; };
 
 function draw() {
   const v = cur(), dep = st.mode === 'deploy', tch = v.touch, trn = !dep, jv = trn && st.jv, jp = trn && jpOf(st) && tch, ad = AD(v);
@@ -267,8 +325,11 @@ function draw() {
   g = ''; for (let i = 0; i < 32; i++) { const h = 6 + rnd() * 24; g += `<rect x="${(22 + i * 5.1).toFixed(1)}" y="${(418 - h / 2).toFixed(1)}" width="3.4" height="${h.toFixed(1)}" rx="1" style="fill:color-mix(in srgb,var(--act) 65%,#fff)"/>`; }
   o += blk('in_a','a', g + T(22,452,'noisy action chunk','lbl') + T(22,468, U(v) ? '32 × 56-D slots, Δ' : '32 × 54-D joint Δ'));
   // encoders
-  const vb = tch ? Y.t + H.t : Y.v + H.v, vc = (Y.v + vb) / 2;
-  o += blk('vae','x', R(238,Y.v,90,vb - Y.v,'box') + T(283,vc - 14,'Wan2.2','lbl','middle') + T(283,vc + 4,'VAE','lbl','middle') + T(283,vc + 22,'frozen','sub','middle') + (tch ? T(283,vc + 38,'shared','sub','middle') : ''));
+  // with DINO, a frozen DINOv3 box sits above the VAE in the vision row
+  const dn = DN(v), vt = dn ? Y.v + 46 : Y.v, vb = tch ? Y.t + H.t : Y.v + H.v, vc = (vt + vb) / 2;
+  if (dn) o += blk('dino','d', R(238,Y.v,90,40,'box') + T(283,Y.v + 17,'DINOv3','lbl','middle') + T(283,Y.v + 33,'frozen','sub','middle'));
+  o += blk('vae','x', R(238,vt,90,vb - vt,'box') + (vb - vt < 80 ? T(283,vc - 2,'Wan2.2 VAE','lbl2','middle') + T(283,vc + 14,'frozen','sub','middle')
+    : T(283,vc - 14,'Wan2.2','lbl','middle') + T(283,vc + 4,'VAE','lbl','middle') + T(283,vc + 22,'frozen','sub','middle') + (tch ? T(283,vc + 38,'shared','sub','middle') : '')));
   o += blk('inproj','a', R(238,404,90,56,'box') + T(283,428,'in-proj','lbl','middle') + T(283,446,`${ad} → 1024`,'sub','middle'));
   // tokens: [past (KV cache)…] now, +0.8 s, +1.6 s, all inside x 348–474
   const toks = (k, sk, tpf, id) => {
@@ -286,24 +347,35 @@ function draw() {
     if (id === 'tok_t' && v.emb) q += R(348, top + h + 22, 126, 20, 'box', 4) + T(411, top + h + 36, '+ type & cell emb', 'sub', 'middle');
     return blk(id, sk, q);
   };
-  o += toks('v','v',120,'tok_v');
+  if (dn) {   // DINO frames (5, every 0.4 s) above the camera latents (3, every 0.8 s), both in the vision lane
+    o += blk('tok_d','d', T(348,Y.v + 7,'147 DINO tok / frame') + frames(Y.v + 13,18,5,21,26.25,'d',dep));
+    o += blk('tok_v','v', T(348,Y.v + 47,'120 tok / frame') + frames(Y.v + 53,26,3,36,45,'v',dep)
+      + ['now','+0.8 s','+1.6 s'].map((lab, i) => T(366 + i * 45,Y.v + 93,lab,'sub','middle')).join(''));
+  } else o += toks('v','v',120,'tok_v');
   o += tch ? toks('t','t',v.tpf,'tok_t') : blk('tok_t','t', R(348,284,126,30,'ghost') + T(411,304,'no touch','sub','middle'), 1);
   g = ''; for (let i = 0; i < 32; i++) g += `<rect x="${(348 + i * 3.94).toFixed(2)}" y="412" width="2.9" height="34" style="fill:url(#hatch-a)"/>`;
   o += blk('tok_a','a', g + T(348,464,'32 tok, noised'));
   // backbone
   o += blk('joint','x', R(600,100,218,382,'jbg',10));
   const lane = (k, sk, name, on, mtext) => {
-    const m = mid(k), tg = k === 'a' ? '' : tagOf(k, v);
+    const m = mid(k), tg = k === 'a' ? '' : tagOf(k, v), dv = k === 'v' && dn;   // dv: RGB and DINO attend apart here
     if (!on) return R(494,Y[k],90,H[k],'ghost') + R(606,Y[k],206,H[k],'ghost') + R(834,Y[k],96,H[k],'ghost') + T(709,m + 5,'no touch stream','sub','middle');
-    return blk('outer', sk, R(494,Y[k],90,H[k],'box') + T(539,m - 6,name,'lbl','middle') + T(539,m + 12,'self-attn','sub','middle') + (tg ? T(539,Y[k] + H[k] - 12,tg,'tag','middle') : ''))
+    return blk('outer', sk, R(494,Y[k],90,H[k],'box') + T(539,m - (dv ? 14 : 6),name,'lbl','middle') + T(539,m + (dv ? 4 : 12),'self-attn','sub','middle')
+        + (dv ? T(539,m + 20,'RGB | DINO','sub','middle') : '') + (tg ? T(539,Y[k] + H[k] - 12,tg,'tag','middle') : ''))
       + blk('joint', sk, R(606,Y[k],206,H[k],'strip') + T(709,m + 5,mtext,'sub','middle'))
-      + blk('outer', sk, R(834,Y[k],96,H[k],'box') + T(882,m + (tg ? -4 : 5),name,'lbl','middle') + (tg ? T(882,Y[k] + H[k] - 12,tg,'tag','middle') : ''));
+      + blk('outer', sk, R(834,Y[k],96,H[k],'box') + T(882,m + (dv ? -6 : tg ? -4 : 5),name,'lbl','middle') + (dv ? T(882,m + 12,'RGB | DINO','sub','middle') : '')
+        + (tg ? T(882,Y[k] + H[k] - 12,tg,'tag','middle') : ''));
   };
   const lt = dep ? 'prefilled once' : 'now + future';
   o += lane('v','v','vision',1, lt);
   o += lane('t','t','touch',tch, lt);
   o += lane('a','a','action',1, dep ? '10 flow steps' : 'flow matching');
-  [['v',trn],['t',trn],['a',true]].forEach(([k, f]) => { if (k === 't' && !tch) return; const m = mid(k); o += W(214,m,236,m,k,f) + W(328,m,346,m,k,f) + W(474,m,492,m,k,f) + W(584,m,604,m,k,f) + W(812,m,832,m,k,f) + W(930,m,950,m,k,f); });
+  [['v',trn],['t',trn],['a',true]].forEach(([k, f]) => { if (k === 't' && !tch) return; const m = mid(k);
+    o += (k === 'v' && dn   // cameras → DINOv3 → DINO tokens, cameras → VAE → camera tokens, both into the vision lane
+      ? W(214,Y.v + 20,236,Y.v + 20,'d',f) + W(328,Y.v + 20,346,Y.v + 20,'d',f) + W(476,Y.v + 22,492,Y.v + 22,'d',f)
+        + W(214,mid('v') + 20,236,mid('v') + 20,'v',f) + W(328,Y.v + 66,346,Y.v + 66,'v',f) + W(476,Y.v + 66,492,Y.v + 66,'v',f)
+      : W(214,m,236,m,k,f) + W(328,m,346,m,k,f) + W(474,m,492,m,k,f))
+      + W(584,m,604,m,k,f) + W(812,m,832,m,k,f) + W(930,m,950,m,k,f); });
   if (tch) {
     o += v.vra ? W(616,Y.t - 2,616,Y.v + H.v + 4,'t',trn) : `<path d="M616 ${Y.t - 2}V${Y.v + H.v + 4}" class="blocked"/><path d="M610 223l12 12M622 223l-12 12" style="stroke:var(--tac);stroke-width:2.4"/>`;
     o += W(638,Y.v + H.v + 2,638,Y.t - 4,'v',trn);
@@ -315,11 +387,18 @@ function draw() {
   o += T(612,372, v.hist ? 'action reads now + cache' : 'action reads now-tokens','lbl2')
     + T(612,388, dep ? 'from the prefill' : fut.length ? '+ future ' + fut.join(' & ') : 'only (deploy regime)');
   // experts
-  o += blk('exp_v','v', R(494,500,270,50,'box') + `<rect x="504" y="510" width="8" height="${tch ? 15 : 30}" style="fill:var(--vis)"/>` + (tch ? '<rect x="504" y="525" width="8" height="15" style="fill:var(--tac)"/>' : '')
+  // colour bars: which token groups run through an expert's weights
+  const bars = (x, cs) => cs.map((c, i) => `<rect x="${x}" y="${510 + i * 30 / cs.length}" width="8" height="${30 / cs.length}" style="fill:var(--${c})"/>`).join('');
+  const vcs = dn ? ['vis','dino'] : ['vis'];
+  if (SEP(v)) {   // touch has its own expert: two boxes
+    o += blk('exp_v','v', R(494,500,134,50,'box') + bars(504,vcs) + T(518,521,'Video expert','lbl') + T(518,539, dn ? 'RGB + DINO' : 'vision'));
+    o += blk('exp_t','t', R(634,500,130,50,'box') + bars(644,['tac']) + T(658,521,'Touch expert','lbl') + T(658,539,INIT[v.texp] || ''));
+  } else o += blk('exp_v','v', R(494,500,270,50,'box') + bars(504, tch ? vcs.concat('tac') : vcs)
     + T(522,521,'Video expert · Wan2.2-TI2V-5B','lbl') + T(522,539,'d 3072 · ' + ads(v)));
   o += blk('exp_a','a', R(774,500,156,50,'box') + '<rect x="784" y="510" width="8" height="30" style="fill:var(--act)"/>' + T(800,521,'Action expert','lbl') + T(800,539,'ActionDiT · d 1024'));
   // outputs
-  o += blk('out_v','v', R(952,Y.v + 14,152,72,'box') + T(966,Y.v + 38,'future video','lbl') + T(966,Y.v + 56,'video head') + T(966,Y.v + 72, dep ? 'not generated' : 'flow loss, always'), dep);
+  o += blk('out_v','v', R(952,Y.v + 14,152,72,'box') + T(966,Y.v + 38, dn ? 'future vision' : 'future video','lbl') + T(966,Y.v + 56, dn ? 'video + DINO heads' : 'video head')
+    + T(966,Y.v + 72, dep ? 'not generated' : dn ? 'flow losses, always' : 'flow loss, always'), dep);
   o += blk('out_t','t', R(952,Y.t + 14,152,72, tch ? 'box' : 'ghost') + T(966,Y.t + 38,'future touch','lbl') + T(966,Y.t + 56, tch ? 'pt_head' : 'touch off') + T(966,Y.t + 72, tch ? (dep ? 'not generated' : 'flow loss, always') : ''), dep || !tch);
   o += blk('out_a','a', R(952,Y.a + 6,152,64,'box') + T(966,Y.a + 30,'action chunk','lbl') + T(966,Y.a + 48,`32 × ${ad} · run 16`) + T(966,Y.a + 64, dep ? '0.8 s, then re-query' : 'flow loss'));
   // KV cache across calls: a store beside the sequence, read only by the action
@@ -341,7 +420,7 @@ function draw() {
   }
   // badges from settings and configs in configs/
   for (const [b, list] of Object.entries(marks())) {
-    let [x, y] = ANCHOR[b];
+    let [x, y] = b === 'exp_v' && SEP(v) ? [628, 500] : ANCHOR[b];
     for (const m of list) {
       if (!m.tag) continue;
       const w = Math.round(String(m.tag).length * 7.2 + 16);
@@ -386,8 +465,8 @@ function controls() {
   $('res').innerHTML = m ? resultLine(m) : 'No config uses this combination of settings.';
   const caps = SETTINGS.filter(s => !off(s, st)).map(s => opt(s, st[s.key])).filter(o => o && o.caption).map(o => ' ' + esc(o.caption)).join('');
   $('cap').innerHTML = (st.mode === 'train'
-    ? `<b>Training.</b> Every sample draws ${v.touch && v.jtie ? 'j_v from Bernoulli(0.5) and sets j_p = j_v' : 'j_v and j_p from Bernoulli(0.5)'}; the j buttons pick one draw. Future video${v.touch ? ' and touch' : ''} latents are always noised and denoised (flow matching, shift 6; actions shift 1). The flags only decide whether the action tokens may also read those future tokens. j_v = j_p = 0 is the deploy regime: ${v.touch && !v.jtie ? '25%' : '50%'} of samples.`
-    : `<b>Deploy (action-only).</b> The current frame from each camera${v.touch ? ' and touch pad' : ''} is encoded once and prefilled into a KV cache. The action expert then runs 10 flow steps on a 32-step chunk, reading that cache in layers 7–22. The first 16 actions (0.8 s at 20 Hz) run before the next query. No future video or touch is generated.`
+    ? `<b>Training.</b> Every sample draws ${v.touch && v.jtie ? `j_v from Bernoulli(0.5) and sets j_p${DN(v) ? ' and j_d' : ''} = j_v` : (v.touch ? 'j_v and j_p' : 'j_v') + ' from Bernoulli(0.5)' + (DN(v) ? ', with j_d = j_v' : '')}; the j buttons pick one draw. Future video${DN(v) ? ', DINO' : ''}${v.touch ? ' and touch' : ''} latents are always noised and denoised (flow matching, shift 6; actions shift 1). The flags only decide whether the action tokens may also read those future tokens. j_v = j_p = 0 is the deploy regime: ${v.touch && !v.jtie ? '25%' : '50%'} of samples.`
+    : `<b>Deploy (action-only).</b> The current frame from each camera${DN(v) ? ' (VAE latents and DINO features)' : ''}${v.touch ? ' and touch pad' : ''} is encoded once and prefilled into a KV cache. The action expert then runs 10 flow steps on a 32-step chunk, reading that cache in layers 7–22. The first 16 actions (0.8 s at 20 Hz) run before the next query. No future video or touch is generated.`
       + (v.hist ? ` The keys and values of the last ${v.hist} calls’ current frames stay in the cache between calls (cleared when an episode resets), so the action also reads 0.8 s and 1.6 s back; at the first call the current frame fills those slots.` : '')) + caps;
 }
 function details() {
@@ -395,21 +474,25 @@ function details() {
   for (const m of marks()[st.sel] || []) { if (m.rows && m.rows.length) rows.push(...m.rows); else if (m.src) rows.push(m.src); }
   $('det').innerHTML = `<h2><span class="kind s-${d.s}"></span>${esc(d.t)}</h2>` + (d.p ? `<p>${esc(d.p)}</p>` : '') + (rows.length ? `<dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : '');
 }
-const ROWS = [['pv','vision','cached past','v'],['fv','vision','now','v'],['rv','vision','future','v'],['pt','touch','cached past','t'],['ft','touch','now','t'],['rt','touch','future','t'],['a','action','','a']];
+const ROWS = [['pv','vision','cached past','v'],['fv','vision','now','v'],['rv','vision','future','v'],['fd','DINO','now','d'],['rd','DINO','future','d'],
+  ['pt','touch','cached past','t'],['ft','touch','now','t'],['rt','touch','future','t'],['a','action','','a']];
 const sl = x => x === 'a' ? 'a' : x[1];
 const past = x => x === 'pv' || x === 'pt';
 function can(r, c) {
   const dep = st.mode === 'deploy', jv = !dep && st.jv, jp = !dep && jpOf(st) && st.touch, vra = st.vra || !st.touch;
-  if (st.band === 'outer') { if (sl(r) !== sl(c) || past(r) !== past(c)) return 0; if ((r === 'fv' && c === 'rv') || (r === 'ft' && c === 'rt')) return 0; return 1; }
+  if (st.band === 'outer') { if (sl(r) !== sl(c) || past(r) !== past(c)) return 0; if ((r === 'fv' && c === 'rv') || (r === 'fd' && c === 'rd') || (r === 'ft' && c === 'rt')) return 0; return 1; }
   // past frames (KV cache): each reads only its own frame; only the action reads them
   if (past(r)) return past(c) ? (r === 'pv' && c === 'pt' && !vra ? 'vc' : 1) : 0;
   if (past(c)) return r === 'a' ? 1 : 0;
   const xr = jv !== jp ? 'xor' : 1;
-  const M = {fv:{fv:1,rv:0,ft:vra?1:'vc',rt:0,a:0}, rv:{fv:1,rv:1,ft:vra?1:'vc',rt:vra?xr:'vc',a:0}, ft:{fv:1,rv:0,ft:1,rt:0,a:0}, rt:{fv:1,rv:xr,ft:1,rt:1,a:0}, a:{fv:1,rv:jv?1:'j',ft:1,rt:jp?1:'j',a:1}};
+  // DINO (when on) is vision with j_d = j_v: DINO ↔ RGB never cut, DINO future ↔ touch future cut like RGB's
+  const M = {fv:{fv:1,rv:0,fd:1,rd:0,ft:vra?1:'vc',rt:0,a:0}, rv:{fv:1,rv:1,fd:1,rd:1,ft:vra?1:'vc',rt:vra?xr:'vc',a:0},
+    fd:{fv:1,rv:0,fd:1,rd:0,ft:1,rt:0,a:0}, rd:{fv:1,rv:1,fd:1,rd:1,ft:1,rt:xr,a:0},
+    ft:{fv:1,rv:0,fd:1,rd:0,ft:1,rt:0,a:0}, rt:{fv:1,rv:xr,fd:1,rd:xr,ft:1,rt:1,a:0}, a:{fv:1,rv:jv?1:'j',fd:1,rd:jv?1:'j',ft:1,rt:jp?1:'j',a:1}};
   return M[r][c];
 }
 function mask() {
-  const dep = st.mode === 'deploy', rows = ROWS.filter(r => (st.touch || r[3] !== 't') && (!dep || r[2] !== 'future') && (st.hist || r[2] !== 'past'));
+  const dep = st.mode === 'deploy', rows = ROWS.filter(r => (st.touch || r[3] !== 't') && (st.dino || r[3] !== 'd') && (!dep || r[2] !== 'future') && (st.hist || r[2] !== 'cached past'));
   $('mx').style.gridTemplateColumns = `max-content repeat(${rows.length},minmax(28px,44px))`;
   let h = '<div></div>' + rows.map(c => `<div class="ch s-${c[3]}"><i></i>${c[1]}<br>${c[2] || '&nbsp;'}</div>`).join('');
   for (const r of rows) h += `<div class="rh s-${r[3]}"><i></i>${r[1]} ${r[2]}</div>` + rows.map(c => { const k = can(r[0], c[0]); return `<div class="c s-${r[3]} ${k === 1 ? 'on' : k === 0 ? '' : k}" aria-label="${r[1]} ${r[2]} reads ${c[1]} ${c[2]}: ${k === 1 ? 'yes' : k === 0 ? 'no' : k === 'j' ? 'only if flag' : k === 'xor' ? 'cut' : 'blocked'}">${k === 'vc' ? '×' : ''}</div>`; }).join('');
@@ -421,7 +504,8 @@ function mask() {
   if (st.band === 'joint' && !dep && st.touch && st.jv !== jpOf(st)) m += ' Because j_v ≠ j_p, future vision and future touch cannot read each other in this sample.';
   if (st.band === 'joint' && st.touch && !st.vra) m += ' Vision tokens never read touch tokens.';
   if (st.hist) m += ' Past rows stand for the cached frames of earlier calls: each reads only its own frame (one block per frame), and only the action reads them.';
-  if (st.mforce === 'drop50' || st.vforce === 'on') m += ' Missing or hidden tokens (forcing) are cut from rows and columns per sample; this grid shows a sample with everything present.';
+  if (st.band === 'joint' && st.dino) m += ' DINO rows follow the RGB rows, with j_d = j_v.';
+  if (st.mforce === 'drop50' || MF(st) || st.vforce === 'on') m += ' Missing or hidden tokens (forcing) are cut from rows and columns per sample; this grid shows a sample with everything present.';
   $('mcap').textContent = m;
 }
 function table() {

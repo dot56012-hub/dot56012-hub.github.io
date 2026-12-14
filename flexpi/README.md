@@ -43,23 +43,25 @@ Two presets can't have identical settings: the page can only select one of them.
 
 | Key | Values (default in bold) |
 |---|---|
+| `dino` | **`false`**, `true` (DINOv3 features of each camera as a second vision token group, run through the video blocks; not with `vra: false`) |
 | `touch` | **`true`**, `false` |
 | `enc` | `'composite'` (tiled 2×5, 128² per pad), **`'per_sensor'`** (each pad alone, 64²) |
 | `rope` | `'shared'` (camera RoPE cells), **`'pair'`** (own grid, time-only with vision) |
 | `emb` | `false`, **`true`** (modality + cell embeddings) |
 | `vra` | **`true`**, `false` (vision reads touch; `false` is VideoClean) |
+| `texp` | **`'shared'`** (touch runs through the video expert's blocks), `'zero'`, `'copy'`, `'ckpt'` (touch gets its own expert, a full-weight twin of every block, started from zero init, from a copy of the vision blocks, or from R0sep-0D's touch tower; needs `adapt: 'full'`) |
 | `adapt` | `'shared'` (one LoRA r64), `'split'` (LoRA r64 per stream; touch only), **`'full'`** (full fine-tune) |
 | `jtie` | **`false`** (j_v and j_p drawn independently), `true` (j_p tied to j_v) |
 | `slots` | **`'b2d'`** (54-D joints), `'u56'` (the 56-D pretraining format: grippers 0–1, arms 2–15, hands 16–55, plus a learned vector per robot on the proprio token; touch keeps the 10-pad hand row) |
-| `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls, kept as keys and values beside the sequence; the figure draws them as a separate store) |
-| `mforce` | **`'off'`**, `'drop50'` (modality forcing: the whole touch input dropped in 50% of samples; its future is still predicted from vision) |
-| `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads and each wrist camera hidden with probability 0.5 each, drawn independently; a hidden unit's future is still predicted) |
+| `hist` | **`0`**, `2` (KV cache: the action also reads the current frames of the 2 previous calls, kept as keys and values beside the sequence; the figure draws them as a separate store; not with `dino`) |
+| `mforce` | **`'off'`**, `'drop50'` (modality forcing: the whole touch input dropped in 50% of samples; its future is still predicted from vision), `'mf3'` (RGB, DINO and touch each dropped in 50%; needs `dino`), `'mf3v'` (as `'mf3'`, but RGB or DINO is always kept) |
+| `vforce` | **`'off'`**, `'on'` (view forcing: one pad, one hand's pads and each wrist camera hidden with probability 0.5 each, drawn independently; a hidden unit's future is still predicted; not with `dino`) |
 | `prop` | **`'on'`**, `'off'` (no proprio: the proprio token is zeroed in training and deploy; actions are still deltas from the live joint state) |
 | `data` | **`'b2d3'`** (iiwa7 + Sharpa), `'b2d3_27'` (adds task 27, UR5 + Wuji; needs `slots: 'u56'`) |
 
-`enc`, `rope`, `emb`, `vra`, `jtie` and `mforce` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
+`enc`, `rope`, `emb`, `vra`, `texp`, `jtie` and `mforce` only count when `touch` is `true`. `mode`, `jv` and `jp` are view settings (training or deploy, and the j flags). They are never part of a preset.
 
-The presets `r0_base` … `r5_two_hands`, `rv0_vision`, `rv1_vision_cache` and `r0np_noprop` are the step-A runs (planned 2026-12-07, trained from 2026-12-09) with `results: {text: 'trained, evals queued'}` or `{text: 'training'}`; R5 waits for step C. When a run's evals finish, replace the text with its `sr`, `lscr` and `env`.
+The presets `r0_base` … `r5_two_hands`, `rv0_vision`, `rv1_vision_cache` and `r0np_noprop` are the step-A runs (planned 2026-12-07, trained from 2026-12-09); R5 waits for step C. `r0sep0`, `r0sepv`, `r2sep0`, `r2sepv` and `r0sep0d` add a separate touch expert (from 2026-12-10) and, in `r0sep0d`, DINO. `r0sep0d` is our best model and the only preset with `ours: true`, so the page opens on it. `mf3` and `mf3v` (2026-12-13) still have `results: {text: 'queued'}`: when a run's evals finish, replace the text with its `sr`, `lscr` and `env`.
 
 ## Add a setting
 
@@ -85,17 +87,17 @@ Block ids:
 |---|---|
 | `ctx` | instruction, proprio and cross-attention context (top row) |
 | `in_v`, `in_t`, `in_a` | camera input, touch input, noisy action chunk |
-| `vae`, `inproj` | Wan2.2 VAE, action input projection |
-| `tok_v`, `tok_t`, `tok_a` | vision, touch and action tokens |
+| `dino`, `vae`, `inproj` | DINOv3 encoder (drawn when `dino` is on), Wan2.2 VAE, action input projection |
+| `tok_v`, `tok_d`, `tok_t`, `tok_a` | vision (camera-latent), DINO, touch and action tokens |
 | `outer`, `joint` | outer layers 0–6 and 23–29, joint layers 7–22 |
-| `exp_v`, `exp_a` | video expert, action expert |
+| `exp_v`, `exp_t`, `exp_a` | video expert, touch expert (drawn when `texp` is not `'shared'`), action expert |
 | `out_v`, `out_t`, `out_a` | future video, future touch, action chunk out |
 
 ## Changes that need `figure.js`
 
 Badges and detail rows cover most new methods. Edit `figure.js` if a setting has to change the drawing itself, for example a new stream lane, a different token count or a new arrow, or if it changes the attention mask:
 
-- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas. With `hist` on, the token blocks get extra "past" columns.
+- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas. With `hist` on, the KV cache is drawn as a store below the experts. With `dino` on, a DINOv3 box sits above the VAE and the vision lane holds two token rows (DINO above, camera latents below). With a separate touch expert, the expert row splits into a video box and a touch box.
 - `DET` holds the details text for each block.
 - `can(row, col)` is the attention-mask rule behind "Who reads whom".
 - The built-in settings are the `setting({...})` calls near the top.
