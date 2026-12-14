@@ -99,6 +99,14 @@ code{font-size:.92em;overflow-wrap:anywhere}
 #err{border:1px solid var(--tac);background:#fdf2f2;border-radius:8px;padding:10px 14px;margin-top:14px;font-size:14px}
 #err ul{margin:4px 0 0;padding-left:20px}
 footer a{color:var(--vis)}
+.sheet-links,.sheet-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.sheet-links{margin-top:12px;font-size:14px}
+.sheet-links a,.sheet-bar a{color:var(--vis);text-underline-offset:3px}
+.sheet-bar{justify-content:space-between;font-size:14px}
+#sheets{border-top:1px solid var(--line)}
+#sheets p{margin:10px 0;color:var(--muted);font-size:14px}
+#sheets iframe{display:block;width:100%;height:clamp(380px,72vh,900px);border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#sheets iframe[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -107,6 +115,10 @@ footer a{color:var(--vis)}
   <h1>FlexPi architecture</h1>
   <p class="lede">Vision and fingertip touch run through one Wan2.2 video expert as separate token streams. They meet each other, and the action expert, only in the 16 middle layers. Each button below changes one setting and redraws the figure; a preset sets all of them at once.</p>
   <p class="lede" style="margin-top:6px">The step-A runs R0–R5, Rv0, Rv1 and R0np are explained in the <a href="plan/">pretraining plan for the week of 7 December 2026</a>.</p>
+  <nav class="sheet-links" aria-label="Project spreadsheets">
+   <a data-sheet="results" href="https://docs.google.com/spreadsheets/d/1SNAbfrHa8mRULqnQJnGQDTMM5m7gEsodlAQKHA-HcoQ/edit#gid=0">Bench2Dex results</a>
+   <a data-sheet="datasets" href="https://docs.google.com/spreadsheets/d/15mVkc6lDcEn7obWkw6AUj3Bv_-_V5zw_eQNv_4jKtI0/edit#gid=619951">Datasets</a>
+  </nav>
   <div id="err" role="alert" hidden></div>
   <div class="pre"><span>Preset</span><div class="bt" id="pre"></div></div>
   <p id="res" aria-live="polite"></p>
@@ -161,6 +173,56 @@ footer a{color:var(--vis)}
   <div class="scroll"><table id="tab"></table></div>
  </div>
 </section>
+
+<section id="sheets" class="band" aria-labelledby="sheet-title">
+ <div class="wrap">
+  <h2 id="sheet-title" tabindex="-1">Project spreadsheets</h2>
+  <div class="sheet-bar">
+   <div class="bt" role="group" aria-label="Choose a spreadsheet">
+    <button type="button" data-sheet="results" aria-pressed="true" aria-controls="results-frame">Bench2Dex results</button>
+    <button type="button" data-sheet="datasets" aria-pressed="false" aria-controls="datasets-frame">Datasets</button>
+   </div>
+   <a id="open-sheet" target="_blank" rel="noopener noreferrer">Open in Google Sheets ↗</a>
+  </div>
+  <p>Google account access required. If the preview is blank or asks you to sign in, open the sheet in a new tab.</p>
+  <iframe id="results-frame" title="Bench2Dex experiment results" loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
+  <iframe id="datasets-frame" title="Tactile dataset survey" loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
+ </div>
+</section>
+<script>
+(() => {
+  const sheets = {
+    results: ['1SNAbfrHa8mRULqnQJnGQDTMM5m7gEsodlAQKHA-HcoQ', 0],
+    datasets: ['15mVkc6lDcEn7obWkw6AUj3Bv_-_V5zw_eQNv_4jKtI0', 619951]
+  };
+  const controls = document.querySelectorAll('#sheets [data-sheet]');
+  function selectSheet(key) {
+    for (const button of controls) {
+      const active = button.dataset.sheet === key;
+      button.setAttribute('aria-pressed', String(active));
+      const frame = document.getElementById(button.getAttribute('aria-controls'));
+      frame.hidden = !active;
+      if (!active) continue;
+      const [id, gid] = sheets[key];
+      const base = 'https://docs.google.com/spreadsheets/d/' + id;
+      if (!frame.hasAttribute('src')) frame.src = base + '/preview?gid=' + gid + '#gid=' + gid;
+      document.getElementById('open-sheet').href = base + '/edit?gid=' + gid + '#gid=' + gid;
+    }
+  }
+  for (const button of controls) button.onclick = () => selectSheet(button.dataset.sheet);
+  // Leave the URL fragment to the architecture preset selector.
+  for (const link of document.querySelectorAll('.sheet-links a')) {
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectSheet(link.dataset.sheet);
+      document.getElementById('sheet-title').focus({preventScroll:true});
+      document.getElementById('sheets').scrollIntoView();
+    };
+  }
+  selectSheet('results');
+})();
+</script>
 
 <footer class="band">
  <div class="wrap">
