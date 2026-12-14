@@ -43,7 +43,7 @@ Two presets can't have identical settings: the page can only select one of them.
 
 | Key | Values (default in bold) |
 |---|---|
-| `dino` | **`false`**, `true` (DINOv3 features of each camera as a second vision token group, run through the video blocks; not with `vra: false`) |
+| `dino` | **`false`**, `true` (DINOv3 features of each camera as a stream of their own, drawn in its own lane: it shares the video expert's weights with RGB and its future is predicted; not with `vra: false`) |
 | `touch` | **`true`**, `false` |
 | `enc` | `'composite'` (tiled 2×5, 128² per pad), **`'per_sensor'`** (each pad alone, 64²) |
 | `rope` | `'shared'` (camera RoPE cells), **`'pair'`** (own grid, time-only with vision) |
@@ -91,13 +91,13 @@ Block ids:
 | `tok_v`, `tok_d`, `tok_t`, `tok_a` | vision (camera-latent), DINO, touch and action tokens |
 | `outer`, `joint` | outer layers 0–6 and 23–29, joint layers 7–22 |
 | `exp_v`, `exp_t`, `exp_a` | video expert, touch expert (drawn when `texp` is not `'shared'`), action expert |
-| `out_v`, `out_t`, `out_a` | future video, future touch, action chunk out |
+| `out_v`, `out_d`, `out_t`, `out_a` | future video, future DINO (drawn when `dino` is on), future touch, action chunk out |
 
 ## Changes that need `figure.js`
 
 Badges and detail rows cover most new methods. Edit `figure.js` if a setting has to change the drawing itself, for example a new stream lane, a different token count or a new arrow, or if it changes the attention mask:
 
-- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas. With `hist` on, the KV cache is drawn as a store below the experts. With `dino` on, a DINOv3 box sits above the VAE and the vision lane holds two token rows (DINO above, camera latents below). With a separate touch expert, the expert row splits into a video box and a touch box.
+- `draw()` builds the SVG. Lanes sit at `Y = {v:106, t:252, a:398}` on a 1120 × 566 canvas. With `hist` on, the KV cache is drawn as a store below the experts. With `dino` on, DINO is drawn as a modality of its own: a lane between RGB and touch (`Y.d = 252`) with its DINOv3 encoder, tokens and future-DINO output, and everything below it moves down by `H.d + 46`; blocks drawn at fixed positions below the vision lane go through `low()` and are listed in `LOW` so their badges move too. With a separate touch expert, the expert row splits into a video box and a touch box.
 - `DET` holds the details text for each block.
 - `can(row, col)` is the attention-mask rule behind "Who reads whom".
 - The built-in settings are the `setting({...})` calls near the top.
