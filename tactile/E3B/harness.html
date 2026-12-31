@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>E3-B　腕端接线与烧录</title>
+<style>
+*{box-sizing:border-box}body{background:#f0f4f7;color:#162f45;font:15px/1.65 'Microsoft YaHei UI',sans-serif;margin:0}header,section{background:white;border:1px solid #dce6ec}header{padding:18px 5%;display:flex;align-items:center;justify-content:space-between;gap:20px}main{width:92%;max-width:1180px;margin:20px auto}h1,h2,h3,p{margin:0}h1{font-size:21px}h2{font-size:18px}h3{font-size:16px;color:#006e6a}p,footer{color:#4d6475;font-size:14px;margin:4px 0}a{color:#006e6a;text-decoration:none;font-weight:600}nav{display:flex;gap:18px;flex-wrap:wrap}button{padding:10px 18px;margin-right:4px;background:#edf4f5;color:#224054;cursor:pointer;font:inherit;font-weight:600;border:none;border-radius:7px}button[aria-pressed=true]{background:#006a65;color:white}section{border-radius:14px;padding:20px 24px;margin-bottom:16px}svg{width:100%;min-width:660px}text{font:15px Consolas,'Microsoft YaHei UI',sans-serif;fill:#203b51}.large{font-size:17px;font-weight:bold}.aux{font-size:13px;fill:#516b7c}.scroll{overflow:auto}.info{display:grid;grid-template-columns:1fr 1fr;gap:32px}#steps{padding-top:18px;min-height:144px}ol{margin:4px 0;padding-left:24px}li{margin:4px 0}b{color:#a04a13}span{color:#657a8a;font-size:13px;font-weight:400}footer{margin-top:5px}@media(max-width:740px){.info{grid-template-columns:1fr;gap:14px}header{display:block}button{padding:7px;font-size:14px}section{padding:14px}nav{gap:14px}}
+</style>
+<header><h1>E3-B　腕端接线与烧录</h1><nav><a href="E3_review.html">双面板图 ↗</a><a href="E3_3D.html#service">开盖装配 ↗</a><a href="USB_harness.csv">线序 CSV ↓</a></nav></header>
+<main><section><h2>一指一根 USB 线　<span>每侧单独接入腕部主机</span></h2>
+<div class="scroll"><svg viewBox="0 0 1080 260" role="img" aria-label="J3 的 4、3、2、1 脚分别接 USB-A 公头的 1、2、3、4 脚。">
+<rect x="1" y="22" width="340" height="207" rx="12" fill="#e6f3f0"/><rect x="739" y="22" width="340" height="207" rx="12" fill="#e9eff5"/>
+<text x="24" y="53" class="large">指尖  /  E3-B</text><text x="760" y="53" class="large">腕端  /  USB-A 公头</text>
+<text x="24" y="102">5 V 转 3.3 V</text><text x="24" y="145">CH340E</text><text x="24" y="166" class="aux">USB 转串口</text><text x="24" y="198">公共地</text>
+<text x="231" y="53" class="aux">J3 · JST</text><text x="895" y="113" class="large" id="host">E4 主机</text><text x="895" y="141" id="sub">分端口接收</text><text x="895" y="166" id="role" class="aux">USB Host</text>
+<text x="540" y="52" text-anchor="middle" class="large">柔性圆线 · 数据对绞合</text>
+<rect x="379" y="73" width="322" height="140" rx="20" fill="#294656"/>
+<g id="pins"></g><text x="540" y="252" class="aux" text-anchor="middle">按针号对照。图示线色仅供辨认，压接前以通断表为准。图中未画屏蔽层。</text>
+</svg></div>
+<p>指端用 SM04B-SURS-TF 侧插座，线端配 SUHR-04V-S 无耳壳和 4 只 SSUH-003T-P0.15 端子。腕端插头与实际线材待试配。<b>这根线仅适用 E3-B，禁止接到 E3-A 的 485 焊盘。</b></p></section>
+<section><div id="tabs"><button data-i="0">正常采集</button><button data-i="1">USB 烧录</button><button data-i="2">SWD 返修</button></div><div id="steps" aria-live="polite"></div></section>
+<section class="info"><div><h3>两只 FlexiTac</h3><p>主机分别打开两路串口。按 USB 端口路径绑定左右手指，保存单调时钟、端口、帧序号与校验结果。每指 392 字节 × 100 Hz，双指原始载荷目标 78.4 kB/s。</p></div><div><h3>换成 DM-Tac X</h3><p>传感器保留原厂 USB 线，接同一台主机并走厂商采集软件。待核对原厂插头、两路同时工作时的带宽与功耗，以及目标平台的 SDK。腕板需提供主机功能、分路供电和本地记录。</p></div></section>
+<footer>硬件评审稿　/　已编译 E3-B 固件　/　尚未实测 USB 枚举、串口烧录与双指采集</footer></main>
+<script>
+const $=id=>document.getElementById(id);
+$('pins').innerHTML=['VBUS','D−','D+','GND'].map((label,k)=>{const y=97+31*k,c=['#eb6246','#f6fbff','#44ca9b','#152630'][k];return '<text x="220" y="'+(y+5)+'">'+label+'</text><text x="832" y="'+(y+5)+'">'+label+'</text><path d="M316 '+y+' H768" stroke="#85a0aa" stroke-width="8"/><path d="M316 '+y+' H768" stroke="'+c+'" stroke-width="5"/>'+[302,782].map((x,j)=>'<circle cx="'+x+'" cy="'+y+'" r="13" fill="white" stroke="#5c7882"/><text x="'+x+'" y="'+(y+5)+'" text-anchor="middle">'+(j?k+1:4-k)+'</text>').join('')}).join('');
+const data=[
+['E4 主机','分端口接收','USB Host','按键松开后接入腕部主机','J3 供电，BOOT0 默认拉低。STM32 运行 E3-B 程序，PA9 通过 CH340E 输出采样帧。','选择 1 500 000 baud、8N1、无流控。主机从 A5 5A 帧头开始按 392 字节解析并检查 CRC。','如果遇到掉帧，分别检查端口、驱动支持的波特率、供电和线束。'],
+['电脑','串口烧录','USB Host','从背盖圆孔按住 BOOT 再接入电脑','先断开腕部电源。用细绝缘棒按住 SW1，接入电脑 USB，完成上电复位后松开。要求 nBOOT1 = 1。','在 STM32CubeProgrammer 选择 UART 和对应串口，115200 baud、8E1、无流控。先读取芯片 ID，确认是目标芯片。','使用 E3-B 专用 e3b.bin，起始地址 0x08000000。写后校验，松开按键再断电重启。此接口走串口引导，不提供 USB DFU。'],
+['外部供电','仅作 5 V 电源','另接 ST-LINK','拆出板子，从指腹侧接 TP1','仅保留一处电源。J3 提供受限流的 5 V，BOOT 保持松开。调试器与目标板共地。','TP1 从 1 到 5 依次是 VTref、SWDIO、SWCLK、NRST、GND。VTref 只检测目标板电压。','先确认目标芯片与电压，再用 SWD 调试。USB 串口线无法传输 SWD 信号。']];
+function show(i){const [host,sub,role,heading,...steps]=data[i];for(const el of document.querySelectorAll('button'))el.setAttribute('aria-pressed',+el.dataset.i===i);$('host').textContent=host;$('sub').textContent=sub;$('role').textContent=role;$('steps').innerHTML='<h3>'+heading+'</h3><ol>'+steps.map(t=>'<li>'+t+'</li>').join('')+'</ol>'}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>show(+b.dataset.i));show(0)
+</script><script>
+if(window.parent!==window){
+const atlasLinks={'E3_3D.html':'reader3d','E3_review.html':'reader','harness.html':'wiring','FPC_review.html':'flex','FPC_3D.html':'finger'};
+document.addEventListener('click',e=>{
+ const el=e.target.closest('a[href]');if(!el)return;
+ const u=el.getAttribute('href'), [page,h]=u.split('#');
+ if(atlasLinks[page]&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+ e.preventDefault();let id=atlasLinks[page];
+ if(location.pathname.includes('/E3/'))id='legacy3d';
+ window.parent.postMessage({atlasPage:id,view:h||''},'*')
+ }else if(!el.hasAttribute('download')){el.target='_blank';el.rel='noopener'}
+},true)
+}
+</script></html>

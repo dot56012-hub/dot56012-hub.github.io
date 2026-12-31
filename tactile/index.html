@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlexiTac · 双指触觉系统</title>
+<meta name="description" content="从指尖压敏阵列、短尾软板和 USB 读板，到前臂记录器。旋转三维装配、追踪 186 个感测点，回放双指采集数据。">
+<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
+</head><body>
+<header><div class="head"><a class="logo" href="#overview"><img src="mark.svg" alt="" width="35" height="35"><strong>FlexiTac</strong><span>S2</span></a>
+<nav aria-label="设计导航" id="nav"><a href="#overview">总览</a><a href="#finger">指尖装配</a><a href="#flex">E1 / E2 软板</a><a href="#reader">E3 读板</a><a href="#wrist">E4 记录器</a><a href="#replay">信号回放</a><a href="#files">资料库</a></nav>
+<a class="archive" href="#history">历史版本 <span>↗</span></a></div></header>
+<main id="overview" class="page">
+<div class="hero">
+<div class="copy">
+<div class="eyebrow"><span></span> SPECIALIST　×　FLEXITAC</div>
+<h1>双指触觉系统</h1>
+<p class="intro">每个指尖用两片短尾软板采集压力，通过一根 USB 线接到前臂记录器。手持时写卡，部署时可同时用网线回传。</p>
+<div class="actions"><a class="primary" href="#finger">查看指尖装配　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
+<p class="note"><b>工程评审版</b>　左指模型 · 实物装配与双指采集待测</p>
+</div>
+<div class="viewer">
+<div class="figure"><span>01　/　指尖分层</span><span>拖动旋转 · 点选部件</span></div>
+<canvas id="model" aria-label="可拖动旋转和分解的短尾指尖三维模型"></canvas>
+<div class="controls"><div>合拢 <input type="range" id="spacing" min="0" max="100" value="97" aria-label="分解程度"> 分解</div><div><button id="minus" aria-label="缩小">−</button><span id="percent">100%</span><button id="plus" aria-label="放大">+</button><button id="reset">复位</button></div></div>
+</div></div>
+<section class="chain">
+<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1 + E3-B + E4-A</small></div>
+<div class="stages">
+<a href="#flex"><div class="stageTitle"><b>E1 / E2</b><em>01</em></div><h3>短尾感测阵列</h3><p>24 × 8 扫描槽，186 个有效交叉点，46 个凸点。两片露铜面折回后朝向读板。</p><span>查看展开与针序　→</span></a>
+<a href="#reader"><div class="stageTitle"><b>E3-B</b><em>02</em></div><h3>单指 USB 读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看布线与烧录　→</span></a>
+<a href="#wrist"><div class="stageTitle"><b>E4-A</b><em>03</em></div><h3>前臂双路记录器</h3><p>两路 USB 主机输入、独立 microSD 数据卡和蜂鸣对时。RJ45 支持 UDP 实时回传。</p><span>查看手持与部署　→</span></a>
+</div></section>
+<div class="row foot"><span>FlexiTac · S2　/　设计评审</span><a href="#history">对照早期 S1 与 E3-A　↗</a></div>
+</main>
+<main id="embed" hidden>
+<div class="toolbar"><div id="sub"></div><div class="tools"><a id="external" href="#" target="_blank" rel="noopener">独立打开 ↗</a><button id="wide">放大视图</button></div></div>
+<iframe title="交互工程视图" id="frame" allowfullscreen></iframe>
+</main>
+<main class="page" id="replay" hidden>
+<div class="title"><div class="eyebrow"><span></span> SIGNAL EXPLORER　/　E1 → E4</div><h1>追踪一个感测点</h1><p>选中指腹上的交叉点，查看两条电极、芯片引脚和记录样值。以下均为合成数据。滑动按压用于演示阵列响应，R02 测试帧用于核对通信。</p></div>
+<div class="dataOptions"><select id="fixture" aria-label="合成数据"><option value="touch">滑动按压示意</option><option value="fixture">R02 通信测试帧</option></select><select id="hand" aria-label="阵列通道"><option value="0">左指阵列</option><option value="1">右指阵列</option></select><small id="source"></small></div><div class="lab"><section class="matrixPanel">
+<div class="row"><h2>指腹阵列</h2><small>24 行 × 8 列</small></div><div class="tip">↑　指尖</div>
+<div id="matrix" aria-label="186 个有效感测点"></div><div class="key"><span>低</span><i></i><span>高</span><span class="unused">空槽 6</span></div>
+</section>
+<div class="labRight"><section><div class="row"><h2 id="point"></h2><strong class="sim">合成回放</strong></div>
+<div id="readout"></div><div class="scope"><svg id="wave" viewBox="0 0 660 130" aria-label="双指同一感测点的原始值"></svg></div>
+<div class="play"><button class="primary" id="run">播放</button><input type="range" min="0" max="69" value="18" id="time" aria-label="回放帧"><span id="counter"></span></div>
+<div class="row"><small>合成序列 · 0.1× 速度回放</small><small>同序号对比，实际双指各自扫描</small></div>
+</section><section><div class="row"><h2>从电极到数据帧</h2><a class="textLink" href="FPC/taxels.csv" download>点位表 ↓</a></div><div id="trace"></div></section>
+<section class="cues"><div class="row"><h2>音轨同步</h2><small>同一单调时钟 · 蜂鸣上升沿</small></div><div id="events"></div><p>示例标记来自 E4 合成回放。在 Insta 音轨上找出每组第一声的起点。用开始和结束两组估计时间偏移与漂移，中途的标记用于核对误差。</p></section>
+</div></div></main>
+<main class="page" id="files" hidden>
+<div class="title"><div class="eyebrow"><span></span> DESIGN LIBRARY　/　S2</div><h1>设计资料库</h1><p>当前方案以 F1 短尾、E3-B USB 读板与 E4-A 记录器为准。工程文件用于评审与试装，尚未完成硬件验证。</p></div>
+<div class="packages"><a href="KiCad-S2.zip" download><small>01　/　ELECTRICAL</small><h2>KiCad 可编辑工程 <b>↓</b></h2><p>E1、E2、E3-B、E4-A 以及历史 E3-A</p></a><a href="STEP-S2.zip" download><small>02　/　MECHANICAL</small><h2>STEP 装配与零件 <b>↓</b></h2><p>左指折回装配、读板、前臂记录器和绑带底托</p></a></div>
+<div class="shelf" id="shelf"></div>
+<div class="check"><h2>验证边界</h2><p>两片 FPC 和两块当前硬板的 KiCad DRC 均无违规。E3-B 与 E4-A 的 ERC 均无违规。E3-B 的仿真固件输出与 E4 解析的 768 个样值一致。本机 UDP 回环与文件的 154 条记录相同。</p><p>需要实测折弯回弹、锁扣与触点、单指贴合压力、双指 USB 供电、写卡、录音同步和部署延迟。DM-Tac X 的双设备与 ARM64 软件支持尚未确认。</p></div>
+<div class="row foot"><a href="LICENSE-Specialist.txt">Specialist 模型授权 · MIT ↗</a><a href="#history">历史版本　→</a></div></main>
+<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 的差分接口和 E3-B 的 USB 线束不可混接。</p></div>
+<div class="shelf" id="archiveList"></div></main>
+<script src="channels.js"></script><script src="app.js"></script><script src="model.js"></script><script src="hero.js"></script>
+</body></html>

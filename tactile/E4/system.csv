@@ -1,0 +1,14 @@
+item,quantity,selection,notes
+主机,1,Raspberry Pi 4 Model B,USB Host 与 RJ45
+记录板,1,E4-A,见 BOM.csv
+启动卡,1,microSD,Raspberry Pi OS Lite
+采集卡,1,32GB 高耐久 microSD,独立 ext4
+电源与线,1,5V 3A USB-C,实测峰值和续航
+传感器线束,2,E3-B 短 USB-A 数据线,按物理端口标记左右
+部署网线,1,软质 RJ45 跳线,部署时使用
+绑带托板,1,carrier.step,材料与贴身隔热层待定
+底隔柱,4,M2.5 4mm,绝缘材质候选
+上隔柱,4,M2.5 11mm,按 J1 实测配合高度调整
+紧固件,4套,M2.5,长度按实际隔柱及螺母选定
+绑带,2,20mm,装前臂
+护罩和应力释放,1套,待定,保护电路与线根

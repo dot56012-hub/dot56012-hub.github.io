@@ -1,0 +1,3 @@
+﻿foil,connector,n,sign,head_y,return_y,pcb_y,lip_x,tangent_x,front_x,body_thickness,web_to_copper,wrapped_r,arc_length,arc_begin,arc_end,return_to_lip,lip,insertion,contact,bare_start,stiff_start,length,tongue_width,tongue_thickness,cut_end_radius,flat_before_stiff,minimum_x,remaining_to_mount
+E1,J2,8,1,17.24975,26.35775,26.0,81.5,71.5,106.0,0.0705,0.043,4.554,14.306813,34.5,48.806813,10.0,58.806813,1.3,59.256813,58.606813,57.606813,60.106813,4.5,0.3,0.2,8.8,66.91075,1.91075
+E2,J1,24,-1,17.45025,24.64225,25.0,78.0,71.5,106.0,0.0705,0.043,3.596,11.297167,34.5,45.797167,6.5,52.297167,1.3,52.747167,52.097167,51.097167,53.597167,12.5,0.3,0.2,5.3,67.86875,2.86875
