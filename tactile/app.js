@@ -2,20 +2,20 @@
 'use strict';
 const by=id=>document.getElementById(id);
 const pages={
- fit:['fit.html','指尖装配','双手试装'],
+ minib:['E3C/E3_3D.html','指尖装配','Mini-B 护罩'],fit:['fit.html','历史版本','旧指框'],
  finger:['FPC/FPC_3D.html','指尖装配','F1 折回与旧线位'],flex:['FPC/FPC_review.html','E1 / E2 软板','展开与针序'],
- reader:['E3B/E3_review.html','E3 读板','四层板图'],reader3d:['E3B/E3_3D.html','E3 读板','读板与固定'],wiring:['E3B/harness.html','E3 读板','线束和烧录'],
+ reader:['E3C/E3_review.html','E3 读板','E3-C 板图'],reader3d:['E3C/E3_3D.html','E3 读板','Mini-B 插头'],wiring:['E3B/harness.html','历史版本','B 版线束'],oldb:['E3B/E3_review.html','历史版本','B 版板图'],old3d:['E3B/E3_3D.html','历史版本','B 版三维'],
  wrist:['E4/E4_review.html','E4 记录器','装配与布线'],
  s1:['viewer/S1_3D.html','历史版本','S1 旧指尖'],legacy:['E3/E3_review.html','历史版本','E3-A 差分板'],legacy3d:['E3/E3_3D.html','历史版本','E3-A 装配']
 };
 const panels={overview:'总览',replay:'信号回放',files:'资料库',history:'历史版本'};
-const groups=[['finger','fit','flex'],['reader','reader3d','wiring'],['wrist'],['s1','legacy','legacy3d']];
+const groups=[['minib','finger','flex'],['reader','reader3d'],['oldb','old3d','wiring','fit'],['wrist'],['s1','legacy','legacy3d']];
 const shelf=[
- ['双手套件　试装文件',[['四指位模型','#fit'],['BOM 与数量','FlexiTac-BOM.xlsx'],['打印分件','Fit-S2.zip']]],
+ ['双手套件　试装文件',[['Mini-B 护罩与试装','#minib'],['BOM 与数量','E3C/FlexiTac-E3C-BOM.xlsx'],['工程和打印分件','E3C/E3-C.zip']]],
  ['E1 / E2　短尾软板',[['三维装配','#finger'],['展开图','#flex'],['1∶1 纸样','FPC/F1_1to1.pdf'],['折弯尺寸','FPC/dimensions.csv'],['针脚对应','FPC/mates.csv'],['186 点映射','FPC/taxels.csv']]],
- ['E3-B　USB 读板',[['四层板图','#reader'],['烧录说明','#wiring'],['原理图','E3B/docs/E3.pdf'],['物料表','E3B/BOM.csv'],['USB 线序','E3B/USB_harness.csv'],['板端针表','E3B/pinmap.csv']]],
+ ['E3-C　Mini-B 读板',[['四层板图','#reader'],['原理图','E3C/docs/E3.pdf'],['物料表','E3C/BOM.csv'],['USB 线序','E3C/MiniB.csv'],['板端针表','E3C/pinmap.csv']]],
  ['E4-A　前臂记录器',[['三维与布线','#wrist'],['原理图','E4/docs/E4.pdf'],['板上物料','E4/BOM.csv'],['整机配件','E4/system.csv'],['针表','E4/pins.csv'],['双路回放','#replay']]]];
-const archive=[['S1　结构提案',[['手持与电动版对照','#s1']]],['E3-A　RS-485',[['读板与布线','#legacy'],['早期装配','#legacy3d'],['原理图','E3/docs/E3.pdf'],['旧针表','E3/pinmap.csv']]]];
+const archive=[['E3-B　JST 旧线束',[['板图','#oldb'],['三维','#old3d'],['线序','#wiring'],['旧指框','#fit'],['原工程','KiCad-S2.zip']]],['S1　结构提案',[['手持与电动版对照','#s1']]],['E3-A　RS-485',[['读板与布线','#legacy'],['早期装配','#legacy3d'],['原理图','E3/docs/E3.pdf'],['旧针表','E3/pinmap.csv']]]];
 function list(id,groups){by(id).innerHTML=groups.map(([name,links])=>'<div><b>'+name+'</b><div>'+links.map(([k,u])=>'<a href="'+u+'" '+(u.endsWith('.csv')?'download':u.includes('.pdf')?'target="_blank" rel="noopener"':'')+'>'+k+(u.startsWith('#')?' →':u.endsWith('.pdf')?' ↗':' ↓')+'</a>').join('')+'</div></div>').join('')}
 list('shelf',shelf);list('archiveList',archive);
 const [cells,pins,frames,events]=window.MATRIX;

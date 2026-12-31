@@ -1,0 +1,8 @@
+J3,pin,net,USB_A,description
+1,VBUS,VIN5,1,+5 V bus
+2,D-,USB_DM,2,D2.2 and U2.2
+3,D+,USB_DP,3,D2.1 and U2.1
+4,ID,NC,,Do not bridge
+5,GND,GND,4,Power return
+6,SHIELD1,GND,Shell,Tab 1
+7,SHIELD2,GND,Shell,Tab 2

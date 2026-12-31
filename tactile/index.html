@@ -13,9 +13,9 @@
 <div class="copy">
 <div class="eyebrow"><span></span> SPECIALIST　×　FLEXITAC</div>
 <h1>双指触觉系统</h1>
-<p class="intro">每个指尖用两片短尾软板采集压力，通过一根 USB 线接到前臂记录器。手持时写卡，部署时可同时用网线回传。</p>
-<div class="actions"><a class="primary" href="#finger">查看指尖装配　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
-<p class="note"><b>工程评审版</b>　<a class="textLink" href="#fit">双手套件试装 ↗</a>　<a class="textLink" href="#files">BOM 与打印清单 ↗</a></p>
+<p class="intro">每个指尖用两片短尾软板采集压力。E3-C 的 Mini-B 插头由独立护罩固定。手持时接腕部记录器，部署时可用长线直连电脑。</p>
+<div class="actions"><a class="primary" href="#minib">查看插头与护罩　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
+<p class="note"><b>工程评审版</b>　<a class="textLink" href="#minib">双手套件试装 ↗</a>　<a class="textLink" href="#files">BOM 与打印清单 ↗</a></p>
 </div>
 <div class="viewer">
 <div class="figure"><span>01　/　指尖分层</span><span>拖动旋转 · 点选部件</span></div>
@@ -23,10 +23,10 @@
 <div class="controls"><div>合拢 <input type="range" id="spacing" min="0" max="100" value="97" aria-label="分解程度"> 分解</div><div><button id="minus" aria-label="缩小">−</button><span id="percent">100%</span><button id="plus" aria-label="放大">+</button><button id="reset">复位</button></div></div>
 </div></div>
 <section class="chain">
-<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1 + E3-B + E4-A</small></div>
+<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1 + E3-C + E4-A</small></div>
 <div class="stages">
 <a href="#flex"><div class="stageTitle"><b>E1 / E2</b><em>01</em></div><h3>短尾感测阵列</h3><p>24 × 8 扫描槽，186 个有效交叉点，46 个凸点。两片露铜面折回后朝向读板。</p><span>查看展开与针序　→</span></a>
-<a href="#reader"><div class="stageTitle"><b>E3-B</b><em>02</em></div><h3>单指 USB 读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看布线与烧录　→</span></a>
+<a href="#reader"><div class="stageTitle"><b>E3-C</b><em>02</em></div><h3>Mini-B 指尖读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看布线与接口　→</span></a>
 <a href="#wrist"><div class="stageTitle"><b>E4-A</b><em>03</em></div><h3>前臂双路记录器</h3><p>两路 USB 主机输入、独立 microSD 数据卡和蜂鸣对时。RJ45 支持 UDP 实时回传。</p><span>查看手持与部署　→</span></a>
 </div></section>
 <div class="row foot"><span>FlexiTac · S2　/　设计评审</span><a href="#history">对照早期 S1 与 E3-A　↗</a></div>
@@ -49,12 +49,12 @@
 <section class="cues"><div class="row"><h2>音轨同步</h2><small>同一单调时钟 · 蜂鸣上升沿</small></div><div id="events"></div><p>示例标记来自 E4 合成回放。在 Insta 音轨上找出每组第一声的起点。用开始和结束两组估计时间偏移与漂移，中途的标记用于核对误差。</p></section>
 </div></div></main>
 <main class="page" id="files" hidden>
-<div class="title"><div class="eyebrow"><span></span> DESIGN LIBRARY　/　S2</div><h1>设计资料库</h1><p>当前方案以 F1 短尾、E3-B USB 读板与 E4-A 记录器为准。工程文件用于评审与试装，尚未完成硬件验证。</p></div>
-<div class="packages" style="margin-bottom:14px"><a href="FlexiTac-BOM.xlsx" download><small>采购与加工　/　XLSX</small><h2>双手 BOM 与打印清单 <b>↓</b></h2><p>两套轮换需 14 片定制板和 10 件硬质试装件。四套常驻各需两倍。</p></a><a href="Fit-S2.zip" download><small>试装分件　/　STL + STEP</small><h2>一体指框、斜出线盖和托板 <b>↓</b></h2><p>按 P1、P2、P3 分件。P2 替代早期模型中的直出线盖，需检验锁止和全行程。</p></a></div><div style="margin:12px 0 20px"><a class="textLink" href="#fit">在手持与电动夹爪上查看四个试装位置　→</a></div><div class="packages"><a href="KiCad-S2.zip" download><small>01　/　ELECTRICAL</small><h2>KiCad 可编辑工程 <b>↓</b></h2><p>E1、E2、E3-B、E4-A 以及历史 E3-A</p></a><a href="STEP-S2.zip" download><small>02　/　MECHANICAL</small><h2>STEP 装配与零件 <b>↓</b></h2><p>F1 折回装配、读板和前臂记录器。直出线仅作旧版对照。</p></a></div>
+<div class="title"><div class="eyebrow"><span></span> DESIGN LIBRARY　/　S2</div><h1>设计资料库</h1><p>当前方案以 F1 短尾、E3-C USB 读板与 E4-A 记录器为准。工程文件用于评审与试装，尚未完成硬件验证。</p></div>
+<div class="packages" style="margin-bottom:14px"><a href="E3C/FlexiTac-E3C-BOM.xlsx" download><small>采购与加工　/　XLSX</small><h2>双手 BOM 与打印清单 <b>↓</b></h2><p>两套轮换需 14 片定制板和 14 件硬质试装件。部署用 USB 直连电脑。</p></a><a href="E3C/E3-C.zip" download><small>E3-C　/　KICAD + STL + STEP</small><h2>Mini-B 读板与保护结构 <b>↓</b></h2><p>可编辑工程、指框、背盖、插头护罩和腕托。附三维模型与试装说明。</p></a></div><div style="margin:12px 0 20px"><a class="textLink" href="#minib">在手持与电动夹爪上查看四个试装位置　→</a></div><div class="packages"><a href="KiCad-S2.zip" download><small>01　/　ELECTRICAL</small><h2>软板与腕板工程 <b>↓</b></h2><p>E1、E2 和 E4-A。内含旧 E3-A、E3-B，当前读板请用上方 E3-C 包。</p></a><a href="STEP-S2.zip" download><small>02　/　MECHANICAL</small><h2>腕部与早期指尖 STEP <b>↓</b></h2><p>F1 折回装配、读板和前臂记录器。直出线仅作旧版对照。</p></a></div>
 <div class="shelf" id="shelf"></div>
-<div class="check"><h2>验证边界</h2><p>两片 FPC 和两块当前硬板的 KiCad DRC 均无违规。E3-B 与 E4-A 的 ERC 均无违规。E3-B 的仿真固件输出与 E4 解析的 768 个样值一致。本机 UDP 回环与文件的 154 条记录相同。</p><p>需要实测折弯回弹、锁扣与触点、单指贴合压力、双指 USB 供电、写卡、录音同步和部署延迟。DM-Tac X 的双设备与 ARM64 软件支持尚未确认。</p></div>
+<div class="check"><h2>验证边界</h2><p>两片 FPC 和两块当前硬板的 KiCad DRC 均无违规。E3-C 与 E4-A 的 ERC 均无违规。E3-C 的仿真固件输出与 E4 解析的 768 个样值一致。本机 UDP 回环与文件的 154 条记录相同。</p><p>需要实测折弯回弹、锁扣与触点、单指贴合压力、双指 USB 供电、写卡、录音同步和部署延迟。DM-Tac X 的双设备与 ARM64 软件支持尚未确认。</p></div>
 <div class="row foot"><a href="LICENSE-Specialist.txt">Specialist 模型授权 · MIT ↗</a><a href="#history">历史版本　→</a></div></main>
-<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 的差分接口和 E3-B 的 USB 线束不可混接。</p></div>
+<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 为差分接口，E3-B 用 JST 定制 USB 线。当前版本是 E3-C Mini-B。</p></div>
 <div class="shelf" id="archiveList"></div></main>
 <script src="channels.js"></script><script src="app.js"></script><script src="model.js"></script><script src="hero.js"></script>
 </body></html>
