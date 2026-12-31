@@ -15,7 +15,7 @@
 <h1>双指触觉系统</h1>
 <p class="intro">每个指尖用两片短尾软板采集压力，通过一根 USB 线接到前臂记录器。手持时写卡，部署时可同时用网线回传。</p>
 <div class="actions"><a class="primary" href="#finger">查看指尖装配　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
-<p class="note"><b>工程评审版</b>　左指模型 · 实物装配与双指采集待测</p>
+<p class="note"><b>工程评审版</b>　<a class="textLink" href="#fit">双手套件试装 ↗</a>　<a class="textLink" href="#files">BOM 与打印清单 ↗</a></p>
 </div>
 <div class="viewer">
 <div class="figure"><span>01　/　指尖分层</span><span>拖动旋转 · 点选部件</span></div>
@@ -50,7 +50,7 @@
 </div></div></main>
 <main class="page" id="files" hidden>
 <div class="title"><div class="eyebrow"><span></span> DESIGN LIBRARY　/　S2</div><h1>设计资料库</h1><p>当前方案以 F1 短尾、E3-B USB 读板与 E4-A 记录器为准。工程文件用于评审与试装，尚未完成硬件验证。</p></div>
-<div class="packages"><a href="KiCad-S2.zip" download><small>01　/　ELECTRICAL</small><h2>KiCad 可编辑工程 <b>↓</b></h2><p>E1、E2、E3-B、E4-A 以及历史 E3-A</p></a><a href="STEP-S2.zip" download><small>02　/　MECHANICAL</small><h2>STEP 装配与零件 <b>↓</b></h2><p>左指折回装配、读板、前臂记录器和绑带底托</p></a></div>
+<div class="packages" style="margin-bottom:14px"><a href="FlexiTac-BOM.xlsx" download><small>采购与加工　/　XLSX</small><h2>双手 BOM 与打印清单 <b>↓</b></h2><p>两套轮换需 14 片定制板和 10 件硬质试装件。四套常驻各需两倍。</p></a><a href="Fit-S2.zip" download><small>试装分件　/　STL + STEP</small><h2>一体指框、斜出线盖和托板 <b>↓</b></h2><p>按 P1、P2、P3 分件。P2 替代早期模型中的直出线盖，需检验锁止和全行程。</p></a></div><div style="margin:12px 0 20px"><a class="textLink" href="#fit">在手持与电动夹爪上查看四个试装位置　→</a></div><div class="packages"><a href="KiCad-S2.zip" download><small>01　/　ELECTRICAL</small><h2>KiCad 可编辑工程 <b>↓</b></h2><p>E1、E2、E3-B、E4-A 以及历史 E3-A</p></a><a href="STEP-S2.zip" download><small>02　/　MECHANICAL</small><h2>STEP 装配与零件 <b>↓</b></h2><p>F1 折回装配、读板和前臂记录器。直出线仅作旧版对照。</p></a></div>
 <div class="shelf" id="shelf"></div>
 <div class="check"><h2>验证边界</h2><p>两片 FPC 和两块当前硬板的 KiCad DRC 均无违规。E3-B 与 E4-A 的 ERC 均无违规。E3-B 的仿真固件输出与 E4 解析的 768 个样值一致。本机 UDP 回环与文件的 154 条记录相同。</p><p>需要实测折弯回弹、锁扣与触点、单指贴合压力、双指 USB 供电、写卡、录音同步和部署延迟。DM-Tac X 的双设备与 ARM64 软件支持尚未确认。</p></div>
 <div class="row foot"><a href="LICENSE-Specialist.txt">Specialist 模型授权 · MIT ↗</a><a href="#history">历史版本　→</a></div></main>
