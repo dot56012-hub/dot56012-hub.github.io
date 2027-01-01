@@ -11,6 +11,7 @@ const pages={
 const panels={overview:'总览',replay:'信号回放',files:'资料库',history:'历史版本'};
 const groups=[['minib','finger','flex'],['reader','reader3d'],['oldb','old3d','wiring','fit'],['wrist'],['s1','legacy','legacy3d']];
 const shelf=[
+ ['按分工下载　/　各含独立 Excel',[['01　PCB 与四种板图','E3D/team/PCB.zip'],['02　打印与 STL、STEP','E3D/team/Print.zip'],['03　外采与线束针序','E3D/team/Sourcing.zip']]],
  ['双手套件　试装文件',[['双口线束与试装','#minib'],['BOM 与数量','E3D/FlexiTac-E3D-BOM.xlsx'],['工程和打印分件','E3D/E3-D.zip']]],
  ['E1 / E2　短尾软板',[['三维装配','#finger'],['展开图','#flex'],['1∶1 纸样','FPC/F1_1to1.pdf'],['折弯尺寸','FPC/dimensions.csv'],['针脚对应','FPC/mates.csv'],['186 点映射','FPC/taxels.csv']]],
  ['E3-D　双口 USB 读板',[['四层板图','#reader'],['原理图','E3D/docs/E3.pdf'],['物料表','E3D/BOM.csv'],['USB 线序','E3D/MiniB.csv'],['板端针表','E3D/pinmap.csv']]],
