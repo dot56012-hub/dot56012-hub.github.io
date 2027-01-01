@@ -1,0 +1,12 @@
+﻿port,pin,net,USB-A,route
+J3,1,VB_D,1,U5.6
+J3,2,DEP_DM,2,U4.2
+J3,3,DEP_DP,3,U4.1
+J3,4,NC,,ID
+J3,5,GND,4,return
+J3,6,GND,shell,tab
+J3,7,GND,shell,tab
+J4,1,GND,4,return
+J4,2,UMI_DP,3,U4.3
+J4,3,UMI_DM,2,U4.4
+J4,4,VB_U,1,U5.3 and U5.5

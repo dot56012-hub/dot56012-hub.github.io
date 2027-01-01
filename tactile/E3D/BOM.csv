@@ -1,0 +1,20 @@
+﻿designators,qty_per_board,assembly,mpn,value,footprint,review
+J3,1,THT B,651005136421,USB MINI-B,E3:WE_651005136421_Vertical_MiniB,candidate / check before ordering
+U2,1,SMT,CH340E,CH340E,E3:MSOP10_3x3_P0.5,candidate / check before ordering
+J1,1,SMT,FH34SRJ-24S-0.5SH(50),FH34SRJ-24S,E3:Hirose_FH34SRJ_24P_left,candidate / check before ordering
+J2,1,SMT,FH34SRJ-8S-0.5SH(50),FH34SRJ-8S,E3:Hirose_FH34SRJ_8P_left,candidate / check before ordering
+"C10,C11",2,SMT,GRM155R61A105KE15D,1u,Capacitor_SMD:C_0402_1005Metric,candidate / check before ordering
+"C1,C2,C3,C4,C5,C6,C9",7,SMT,GRM155R71C104KA88D,100n,Capacitor_SMD:C_0402_1005Metric,candidate / check before ordering
+"C7,C8",2,SMT,GRM188R61A475KE15D,4u7,Capacitor_SMD:C_0603_1608Metric,candidate / check before ordering
+"RN10,RN9",2,SMT,MNR04M0APJ102,4x1k,Resistor_SMD:R_Array_Convex_4x0402,candidate / check before ordering
+"RN7,RN8",2,SMT,MNR04M0APJ103,4x10k,Resistor_SMD:R_Array_Convex_4x0402,candidate / check before ordering
+"RN1,RN2,RN3,RN4,RN5,RN6",6,SMT,MNR04M0APJ471,4x470R,Resistor_SMD:R_Array_Convex_4x0402,candidate / check before ordering
+"R1,R2,R4,R5",4,SMT,RC0402FR-0710KL,10k,Resistor_SMD:R_0402_1005Metric,candidate / check before ordering
+R3,1,SMT,RC0402FR-0730KL,30k,Resistor_SMD:R_0402_1005Metric,candidate / check before ordering
+J4,1,SMT,SM04B-SURS-TF(LF)(SN),UMI USB,E3:JST_SUR_04_side,candidate / check before ordering
+D1,1,SMT,SMF5.0A,SMF5.0A,Diode_SMD:D_SOD-123F,candidate / check before ordering
+U1,1,SMT,STM32F030C8T6,STM32F030C8T6,Package_QFP:LQFP-48_7x7mm_P0.5mm,candidate / check before ordering
+SW1,1,SMT,TL3315NF160Q,BOOT,E3:TL3315,candidate / check before ordering
+U3,1,SMT,TLV76033DBZR,TLV76033,Package_TO_SOT_SMD:SOT-23,candidate / check before ordering
+U5,1,SMT,TPS2116DRLR,TPS2116,E3:DRL0008A,candidate / check before ordering
+U4,1,SMT,TS3USB221ARSER,TS3USB221A,E3:RSE0010A,candidate / check before ordering
