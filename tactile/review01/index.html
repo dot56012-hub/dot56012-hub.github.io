@@ -9,14 +9,14 @@ const rec={
  line:['E3-F  /  ROUTING','让线避开腕侧护罩','以母座口为起点，线缆沿板面朝指根走，再从开槽侧绕出。图中只展示靠近手指的一段。',[['名义线径','4 mm'],['起弯位置','距座口 49 mm'],['参考中心半径','38 mm'],['线至指体','约 1.31 mm']],'原机模型左右指在手持和电动模式下均检查过。按图示弧线每 1° 采样，未检出新增部件与底座及相机外壳相交。','不要把线拉直到基座。电动版在模型开度 36° 至 40° 时存在干涉风险。须核对实物最小弯曲半径并做腕部减载。',[['line','走线','拆去护罩，查看插头与腕侧线弧。'],['bare','插头','直头硬壳参考尺寸为 10 × 5 × 18 mm。'],['open','母座','母座卧装在打印壳里，六根短线引至板上 J3。']]],
  flex:['F1-JLC01  /  FPC','短尾与金手指','两个感测铜面相向。各自折回 180° 后，插舌金面朝读板。端部退铜，裁长、感测图形及补强位置保持不变。',[['E1 外弯','R4.554 · 60.107 mm'],['E2 内弯','R3.596 · 53.597 mm'],['插舌总厚','0.30 ± 0.03 mm'],['标称插深','1.30 mm']],'舌尖朝下，铜面看 1 脚在右。白点是名义接触位置，距两端露铜边界各 0.65 mm。8 路采样与 24 路驱动已核对到 MCU。','端面已退铜 0.20 mm，实际露铜长 1.30 mm。须确认工厂不会二次裁铜，并试插真连接器。',[['E1','E1 · 8 针','E1 接背面 J2，舌宽 4.50 mm。绿色底纹示意背面 PI 补强。'],['E2','E2 · 24 针','E2 接正面 J1，舌宽 12.50 mm。蓝线标出覆盖膜边界。']]],
  reader:['E3-E  /  READER','单口触觉读板','每指一块，PCB 版号为 E3-E，搭配 E3-F 外壳。通过 CH340E 向主机发出触觉帧，也可用串口烧录。',[['板形','28 × 17.5 × 1 mm'],['层数','4 层'],['贴装','正面 13 · 背面 15'],['阵列','186 点 · 46 个凸点']],'两只 FPC 座均向同一板边开口。J1 接 24 针，J2 接 8 针。J3 留空给六根短线，ID 悬空。TP1 留作 SWD 测试。','贴装前核对座口、引脚 1、极性和阻阵型号。小板需确认工艺边及铣边分板，不能让接点残留顶住外壳。',[['E3','正面','高亮 J1。橙点标记 1 脚，视图仅展示焊盘与位号。'],['E3back','背面','已翻到背面观察 J2，不要再次镜像贴装数据。'],['open','接线','J3 母座夹在上下壳间，禁止直接竖焊上板。']]],
- wrist:['E4-A  /  WRIST','前臂双路记录器','两指通过 Mini-B 数据线分别接 Pi 4B 的 USB-A 口。腕板提供记录、事件标记和蜂鸣对时，UPS 为手持设备供电。',[['外形','65 × 56 × 1.6 mm'],['支柱孔距','58 × 49 mm'],['上隔柱','11 mm'],['贴装','32 SMT + 2 通孔']],'J1 安装在板底，母座开口朝 Pi。BZ1 装正面，正极接 1 脚。J2 向左退卡。确认通风窗、排针高度和线缆固定。','数字检查确认孔位与 P3 腕托匹配。实物仍需验证插卡行程、供电压降及双指持续写入。',[['E4','腕板正面','顶面贴装示意。中心浅色区域为 19 × 18 mm 通风窗。']]]}
+ wrist:['E4-B  /  WRIST','前臂双路记录器','两指通过 Mini-B 数据线分别接 Pi 4B 的 USB-A 口。树莓派将两路记录写入系统卡的 /var/lib/e4。E4-B 提供按键、指示灯和蜂鸣对时。',[['外形','65 × 56 × 1.6 mm'],['支柱孔距','58 × 49 mm'],['上隔柱','11 mm'],['贴装','20 SMT + 2 通孔']],'J1 安装在板底，母座开口朝 Pi。BZ1 装正面，正极接 1 脚。板上无卡座。保留中央通风窗，确认排针高度和线缆固定。','数字检查确认孔位与 P3 腕托匹配。实物仍需验证系统卡持续写入、正常停机及供电压降。',[['wrist-field','主机装配','系统卡在下层 Pi 背面。部署时两路 E3 可经 USB Hub 直连电脑。'],['wrist-hat','腕板俯视','板左侧已移除独立卡座及供电电路。外形和固定孔位不变。'],['E4','贴装位号','顶面贴装示意。中心浅色区域为 19 × 18 mm 通风窗。']]]}
 const $=s=>document.getElementById(s)
 function show(){let [code,title,intro,stats,check,warn,views]=rec[location.hash.slice(1)]||rec.finger
  for(let [k,t] of Object.entries({code,title,intro,check,warn}))$(k).textContent=t
  document.title=title+' · FlexiTac'
  $('spec').innerHTML=stats.map(([t,d])=>'<div><dt>'+t+'</dt><dd>'+d+'</dd></div>').join('')
  $('tabs').innerHTML=''
- for(const [img,t,note] of views){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{for(let item of $('tabs').children)item.classList.toggle('on',item===b);$('photo').src=img+'.jpg';$('photo').alt=note;$('caption').textContent=note};$('tabs').appendChild(b)}
+ for(const [img,t,note] of views){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{for(let item of $('tabs').children)item.classList.toggle('on',item===b);$('photo').src=img+'.jpg?v=jlc02';$('photo').alt=note;$('caption').textContent=note};$('tabs').appendChild(b)}
  $('tabs').firstChild.click()
 }
 show();window.onhashchange=show
