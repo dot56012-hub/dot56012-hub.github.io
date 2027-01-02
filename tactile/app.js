@@ -2,9 +2,9 @@
 'use strict';
 const by=id=>document.getElementById(id);
 const pages={
- minib:['review01/index.html?v=jlc02#line','指尖装配','腕侧走线'],fit:['fit.html','历史版本','旧指框'],
- finger:['review01/index.html?v=jlc02#finger','指尖装配','E3-F 装配'],flex:['review01/index.html?v=jlc02#flex','E1 / E2 软板','插舌退铜'],
- reader:['review01/index.html?v=jlc02#reader','E3 读板','E3-E 贴装'],reader3d:['review01/index.html?v=jlc02#line','E3 读板','插座位置'],wiring:['E3B/harness.html','历史版本','B 版线束'],oldb:['E3B/E3_review.html','历史版本','B 版板图'],old3d:['E3B/E3_3D.html','历史版本','B 版三维'],
+ minib:['review01/index.html?v=e3g#line','指尖装配','平行侧出'],fit:['fit.html','历史版本','旧指框'],
+ finger:['review01/index.html?v=e3g#finger','指尖装配','E3-G 装配'],flex:['review01/index.html?v=jlc02#flex','E1 / E2 软板','插舌退铜'],
+ reader:['review01/index.html?v=e3g#reader','E3 读板','E3-G 贴装'],reader3d:['review01/index.html?v=e3g#line','E3 读板','插座位置'],wiring:['E3B/harness.html','历史版本','B 版线束'],oldb:['E3B/E3_review.html','历史版本','B 版板图'],old3d:['E3B/E3_3D.html','历史版本','B 版三维'],
  wrist:['review01/index.html?v=jlc02#wrist','E4 记录器','装配检查'],wristcad:['E4/E4_review.html','历史版本','E4-A 旧卡座'],
  s1:['viewer/S1_3D.html','历史版本','S1 旧指尖'],legacy:['E3/E3_review.html','历史版本','E3-A 差分板'],legacy3d:['E3/E3_3D.html','历史版本','E3-A 装配']
 };
@@ -56,7 +56,7 @@ function render(){
  by('wave').innerHTML=[low,Math.round((low+high)/2),high].map(t=>'<line x1="39" y1="'+y(t)+'" x2="650" y2="'+y(t)+'" stroke="#d7e4e2"/><text x="1" y="'+(y(t)+4)+'" font-size="12" fill="#617b84">'+t+'</text>').join('')+
  '<path d="M'+x(i)+' 8V120" stroke="#a1b2b3" stroke-dasharray="3 3"/>'+lanes.map((s,l)=>'<polyline fill="none" stroke="'+(l?'#bf6319':'#007870')+'" stroke-width="2" stroke-dasharray="'+(l?'5 3':'none')+'" points="'+s.map((t,j)=>[x(j),y(t)].join(',')).join(' ')+'"/><circle cx="'+x(i)+'" cy="'+y(s[i])+'" r="4" fill="'+(l?'#bf6319':'#007870')+'"/>').join('');
  const pin=n=>n.net+'　→　'+n.connector+'.'+n.pcb_pin+'　→　'+n.series+'　→　'+n.gpio+'  (U1.'+n.U1_pin+')';
- by('trace').innerHTML=[['E1 采样列','#flex',pin(pins[q.s])],['E2 驱动行','#flex',pin(pins[q.x])],['E3-E 帧','#reader','槽位 '+v+' / 191　·　字节 '+q.offset+'–'+(q.offset+1)+'　·　小端 uint16'],['E4-B 记录','#wrist','序号 '+left[i][2]+'　·　左 '+left[i][1]+' ms　·　右 '+right[i][1]+' ms']].map(([n,u,t])=>'<div><a href="'+u+'">'+n+' ↗</a><span>'+t+'</span></div>').join('');
+ by('trace').innerHTML=[['E1 采样列','#flex',pin(pins[q.s])],['E2 驱动行','#flex',pin(pins[q.x])],['E3-G 帧','#reader','槽位 '+v+' / 191　·　字节 '+q.offset+'–'+(q.offset+1)+'　·　小端 uint16'],['E4-B 记录','#wrist','序号 '+left[i][2]+'　·　左 '+left[i][1]+' ms　·　右 '+right[i][1]+' ms']].map(([n,u,t])=>'<div><a href="'+u+'">'+n+' ↗</a><span>'+t+'</span></div>').join('');
 }
 by('events').innerHTML=[1,2,3].map(i=>{const g=events.filter(e=>e[1]===i);return '<span>'+'<i></i>'.repeat(g.length)+'　'+['','开始','打标','结束'][i]+' '+g[0][0]+' ms</span>'}).join('');
 function stop(){clearInterval(playing);playing=0;by('run').textContent='播放'}

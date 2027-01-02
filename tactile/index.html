@@ -11,22 +11,22 @@
 <main id="overview" class="page">
 <div class="hero">
 <div class="copy">
-<div class="eyebrow"><span></span> SPECIALIST　×　FLEXITAC　/　JLC 02</div>
+<div class="eyebrow"><span></span> SPECIALIST　×　FLEXITAC　/　E3-G</div>
 <h1>双指触觉系统</h1>
 <p class="intro">四个可拆触觉指尖，在双手 UMI 和双臂部署间轮换。每指一个 Mini-B 口，插头平行于板面。手持接树莓派，部署通过长线接电脑或 Hub。</p>
 <div class="actions"><a class="primary" href="#finger">查看指尖装配　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
-<p class="note"><b>试装版</b>　<a class="textLink" href="#minib">腕侧走线 ↗</a>　<a class="textLink" href="#files">制板与打印数量 ↗</a></p>
+<p class="note"><b>试装版</b>　<a class="textLink" href="#minib">平行侧出 ↗</a>　<a class="textLink" href="#files">制板与打印数量 ↗</a></p>
 </div>
 <div class="viewer currentHero">
-<div class="figure"><span>E3-F　/　平行侧出</span><span id="label">UMI · 左指</span></div>
-<a href="#finger" id="go"><img id="preview" src="review01/mount.jpg" alt="手持指体与平行出线护罩"></a>
-<div class="shotnav"><button class="on" data-picture="mount">手持</button><button data-picture="deploy">部署</button><button data-picture="line">走线</button><button data-picture="slot">线槽</button></div>
+<div class="figure"><span>E3-G　/　平行侧出</span><span id="label">UMI · 左指</span></div>
+<a href="#finger" id="go"><img id="preview" src="review01/mount.jpg?v=e3g" alt="手持指体与平行出线护罩"></a>
+<div class="shotnav"><button class="on" data-picture="mount">手持</button><button data-picture="deploy">部署</button><button data-picture="line">走线</button><button data-picture="slot">开窗</button></div>
 </div></div>
 <section class="chain">
-<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1-JLC01 · E3-E / F · E4-B</small></div>
+<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1-JLC01 · E3-G · E4-B</small></div>
 <div class="stages">
 <a href="#flex"><div class="stageTitle"><b>E1 / E2</b><em>01</em></div><h3>短尾感测阵列</h3><p>24 × 8 扫描槽，186 个有效交叉点，46 个凸点。金手指端面退铜 0.20 mm。</p><span>查看插舌与针序　→</span></a>
-<a href="#reader"><div class="stageTitle"><b>E3-E</b><em>02</em></div><h3>单口 Mini-B 指尖读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看贴装与接口　→</span></a>
+<a href="#reader"><div class="stageTitle"><b>E3-G</b><em>02</em></div><h3>单口 Mini-B 指尖读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看贴装与接口　→</span></a>
 <a href="#wrist"><div class="stageTitle"><b>E4-B</b><em>03</em></div><h3>前臂双路记录器</h3><p>双指数据直接写入树莓派系统卡。腕板负责按键、状态指示和蜂鸣对时。</p><span>查看腕板与主机　→</span></a>
 </div></section>
 <div class="row foot"><span>FlexiTac · S2　/　设计评审</span><a href="#history">对照早期 S1 与 E3-A　↗</a></div>
@@ -49,18 +49,18 @@
 <section class="cues"><div class="row"><h2>音轨同步</h2><small>同一单调时钟 · 蜂鸣上升沿</small></div><div id="events"></div><p>示例标记来自 E4 合成回放。在 Insta 音轨上找出每组第一声的起点。用开始和结束两组估计时间偏移与漂移，中途的标记用于核对误差。</p></section>
 </div></div></main>
 <main class="page" id="files" hidden>
-<div class="title"><div class="eyebrow"><span></span> DESIGN REVIEW　/　JLC 02</div><h1>制板与打印清单</h1><p>双手手持和双臂部署各一对夹爪，四个指尖轮换。以下数量已包括备用电源盒和首件。制板按成品单片计，制造包与贴装表另行交付。</p></div>
+<div class="title"><div class="eyebrow"><span></span> DESIGN REVIEW　/　E3-G</div><h1>制板与打印清单</h1><p>双手手持和双臂部署各一对夹爪，四个指尖轮换。以下数量已包括备用电源盒和首件。制板按成品单片计，制造包与贴装表另行交付。</p></div>
 <div class="packages"><a href="#flex"><small>01　/　FLEX</small><h2>E1 与 E2　各 10 片　↗</h2><p>单面 PI，8 针和 24 针分开制板，背面补强，插舌总厚 0.30 ± 0.03 mm。两种板均不贴装。</p></a>
-<a href="#reader"><small>02　/　FR-4</small><h2>E3 与 E4　各 5 片　↗</h2><p>E3-E 双面 28 个贴装位。E4-B 顶面 20 个贴装位，另有底部排母和正面蜂鸣器。首件包含在总数内。</p></a>
-<a href="#finger"><small>03　/　PRINT</small><h2>10 种打印件　共 30 件　↗</h2><p>P1C、P2F、P4F 各 4 件。四种带齿指体各 2 件。P3 腕托 2 件，P5、P6 电源壳各 4 件。先试装单指。</p></a>
-<a href="#minib"><small>04　/　CABLE</small><h2>两组直头数据线　↗</h2><p>手持每指一条短线，部署使用现有长线。每个指尖的母座卧装，通过六根短线接回 J3，插头由护罩和尾套扎带保护。</p></a></div>
+<a href="#reader"><small>02　/　FR-4</small><h2>E3 与 E4　各 5 片　↗</h2><p>E3-G 双面 29 个贴装位，含板载 Mini-B。E4-B 顶面 20 个贴装位，另有底部排母和正面蜂鸣器。首件包含在总数内。</p></a>
+<a href="#finger"><small>03　/　PRINT</small><h2>6 种打印件　共 22 件　↗</h2><p>P1G、P2G、P4G 各 4 件。沿用原装带齿指体。P3 腕托 2 件，P5、P6 电源壳各 4 件。先试装单指。</p></a>
+<a href="#minib"><small>04　/　CABLE</small><h2>两组直头数据线　↗</h2><p>手持每指一条短线，部署使用现有长线。J3 随背面器件一起贴装。P2G 限位母座，P4G 固定直头和尾套。</p></a></div>
 <div class="shelf" id="shelf"></div>
 <div class="check"><h2>检查结果与试装范围</h2><p>已核对两片软板的 32 路针序与 186 个感测点。四种板的 DRC 无违规，两块硬板的 ERC 无违规。E3 的两个安装孔和 E4 的四个安装孔与已发出的打印件匹配。贴片前需核对元件方向和实际金面长度。尚未完成实物试插、薄片夹持、齿轮寿命与整臂视野测试。</p></div>
 <div class="row foot"><a href="LICENSE-Specialist.txt">Specialist 模型授权 · MIT ↗</a><a href="#history">历史版本　→</a></div></main>
-<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 为差分接口，E3-B 用 JST 定制 USB 线。E3-C 使用单个 Mini-B 口。E3-D 双口和旧软板仅供对照。带独立卡座的 E4-A 已停用。当前使用 F1-JLC01、E3-E 读板、E3-F 外壳和 E4-B。</p></div>
+<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 为差分接口，E3-B 用 JST 定制 USB 线。E3-C 使用单个 Mini-B 口。E3-D 双口和旧软板仅供对照。带独立卡座的 E4-A 已停用。当前使用 F1-JLC01、E3-G 读板及外壳和 E4-B。</p></div>
 <div class="actions"><a href="E3C/E3_3D.html" class="outline">E3-C 直头试装 ↗</a><a href="E3C/E3-C.zip" download class="outline">E3-C 工程包 ↓</a></div><div class="shelf" id="archiveList"></div></main>
-<script src="channels.js"></script><script src="app.js?v=jlc02"></script><script>
-const captions={mount:'UMI · 左指',deploy:'Deploy · 右指',line:'腕侧线弧 · R38',slot:'带齿指体 · 6.2 mm'}
-for(let el of document.querySelectorAll('[data-picture]'))el.onclick=()=>{let id=el.dataset.picture;let img=document.getElementById('preview');img.src='review01/'+id+'.jpg';img.alt=captions[id];document.getElementById('go').href=id==='line'?'#minib':'#finger';document.getElementById('label').textContent=captions[id];for(let f of el.parentNode.children)f.classList.toggle('on',el===f)}
+<script src="channels.js"></script><script src="app.js?v=e3g"></script><script>
+const captions={mount:'UMI · 左指',deploy:'Deploy · 右指',line:'腕侧线弧 · R38',slot:'P1G · 板边开窗'}
+for(let el of document.querySelectorAll('[data-picture]'))el.onclick=()=>{let id=el.dataset.picture;let img=document.getElementById('preview');img.src='review01/'+id+'.jpg?v=e3g';img.alt=captions[id];document.getElementById('go').href=id==='line'?'#minib':'#finger';document.getElementById('label').textContent=captions[id];for(let f of el.parentNode.children)f.classList.toggle('on',el===f)}
 </script>
 </body></html>
