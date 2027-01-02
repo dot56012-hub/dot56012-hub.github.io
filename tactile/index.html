@@ -4,29 +4,29 @@
 <title>FlexiTac · 双指触觉系统</title>
 <meta name="description" content="从指尖压敏阵列、短尾软板和 USB 读板，到前臂记录器。旋转三维装配、追踪 186 个感测点，回放双指采集数据。">
 <link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
-</head><body>
+<style>.currentHero{background:#eff3f6}.currentHero #go{display:block;height:100%}.currentHero #preview{width:100%;height:100%;object-fit:contain;display:block}.shotnav{display:flex;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:4px;background:#fffffff5;box-shadow:0 4px 18px #193f4b14;border-radius:10px}.shotnav button{white-space:nowrap;border:0;background:transparent;font-size:13px;padding:6px 14px;color:#375965;border-radius:7px}.shotnav .on{background:#066b60;color:white}@media(max-width:600px){.shotnav button{padding:5px 12px}.currentHero{height:310px}}</style></head><body>
 <header><div class="head"><a class="logo" href="#overview"><img src="mark.svg" alt="" width="35" height="35"><strong>FlexiTac</strong><span>S2</span></a>
 <nav aria-label="设计导航" id="nav"><a href="#overview">总览</a><a href="#finger">指尖装配</a><a href="#flex">E1 / E2 软板</a><a href="#reader">E3 读板</a><a href="#wrist">E4 记录器</a><a href="#replay">信号回放</a><a href="#files">资料库</a></nav>
 <a class="archive" href="#history">历史版本 <span>↗</span></a></div></header>
 <main id="overview" class="page">
 <div class="hero">
 <div class="copy">
-<div class="eyebrow"><span></span> SPECIALIST　×　FLEXITAC</div>
+<div class="eyebrow"><span></span> SPECIALIST　×　FLEXITAC　/　JLC 01</div>
 <h1>双指触觉系统</h1>
-<p class="intro">每个指尖用两片短尾软板采集压力。手持时从 J4 侧面出线接腕部记录器。部署时从 J3 接 Mini-B 长线，通过现有 Hub 直连电脑。</p>
-<div class="actions"><a class="primary" href="#minib">对比手持与部署　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
-<p class="note"><b>工程评审版</b>　<a class="textLink" href="#minib">双手套件试装 ↗</a>　<a class="textLink" href="#files">BOM 与打印清单 ↗</a></p>
+<p class="intro">四个可拆触觉指尖，在双手 UMI 和双臂部署间轮换。每指一个 Mini-B 口，插头平行于板面。手持接树莓派，部署通过长线接电脑或 Hub。</p>
+<div class="actions"><a class="primary" href="#finger">查看指尖装配　↗</a><a class="outline" href="#replay">追踪感测信号</a></div>
+<p class="note"><b>试装版</b>　<a class="textLink" href="#minib">腕侧走线 ↗</a>　<a class="textLink" href="#files">制板与打印数量 ↗</a></p>
 </div>
-<div class="viewer">
-<div class="figure"><span>01　/　指尖分层</span><span>拖动旋转 · 点选部件</span></div>
-<canvas id="model" aria-label="可拖动旋转和分解的短尾指尖三维模型"></canvas>
-<div class="controls"><div>合拢 <input type="range" id="spacing" min="0" max="100" value="97" aria-label="分解程度"> 分解</div><div><button id="minus" aria-label="缩小">−</button><span id="percent">100%</span><button id="plus" aria-label="放大">+</button><button id="reset">复位</button></div></div>
+<div class="viewer currentHero">
+<div class="figure"><span>E3-F　/　平行侧出</span><span id="label">UMI · 左指</span></div>
+<a href="#finger" id="go"><img id="preview" src="review01/mount.jpg" alt="手持指体与平行出线护罩"></a>
+<div class="shotnav"><button class="on" data-picture="mount">手持</button><button data-picture="deploy">部署</button><button data-picture="line">走线</button><button data-picture="slot">线槽</button></div>
 </div></div>
 <section class="chain">
-<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1 + E3-D + E4-A</small></div>
+<div class="row"><h2>从指尖到前臂</h2><small>当前方案　/　F1-JLC01 · E3-E / F · E4-A</small></div>
 <div class="stages">
-<a href="#flex"><div class="stageTitle"><b>E1 / E2</b><em>01</em></div><h3>短尾感测阵列</h3><p>24 × 8 扫描槽，186 个有效交叉点，46 个凸点。两片露铜面折回后朝向读板。</p><span>查看展开与针序　→</span></a>
-<a href="#reader"><div class="stageTitle"><b>E3-D</b><em>02</em></div><h3>双口 USB 指尖读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看布线与接口　→</span></a>
+<a href="#flex"><div class="stageTitle"><b>E1 / E2</b><em>01</em></div><h3>短尾感测阵列</h3><p>24 × 8 扫描槽，186 个有效交叉点，46 个凸点。金手指端面退铜 0.20 mm。</p><span>查看插舌与针序　→</span></a>
+<a href="#reader"><div class="stageTitle"><b>E3-E</b><em>02</em></div><h3>单口 Mini-B 指尖读板</h3><p>28 × 17.5 mm 四层板。STM32 扫描，每帧 392 字节。通过 USB 串口传输与烧录。</p><span>查看贴装与接口　→</span></a>
 <a href="#wrist"><div class="stageTitle"><b>E4-A</b><em>03</em></div><h3>前臂双路记录器</h3><p>两路 USB 主机输入、独立 microSD 数据卡和蜂鸣对时。RJ45 支持 UDP 实时回传。</p><span>查看手持与部署　→</span></a>
 </div></section>
 <div class="row foot"><span>FlexiTac · S2　/　设计评审</span><a href="#history">对照早期 S1 与 E3-A　↗</a></div>
@@ -49,12 +49,18 @@
 <section class="cues"><div class="row"><h2>音轨同步</h2><small>同一单调时钟 · 蜂鸣上升沿</small></div><div id="events"></div><p>示例标记来自 E4 合成回放。在 Insta 音轨上找出每组第一声的起点。用开始和结束两组估计时间偏移与漂移，中途的标记用于核对误差。</p></section>
 </div></div></main>
 <main class="page" id="files" hidden>
-<div class="title"><div class="eyebrow"><span></span> DESIGN LIBRARY　/　S2</div><h1>设计资料库</h1><p>当前方案以 F1 短尾、E3-D USB 读板与 E4-A 记录器为准。工程文件用于评审与试装，尚未完成硬件验证。</p></div>
-<div class="packages" style="margin-bottom:14px"><a href="E3D/FlexiTac-E3D-BOM.xlsx" download><small>采购与加工　/　XLSX</small><h2>双手 BOM 与打印清单 <b>↓</b></h2><p>两套轮换需 14 片定制板和 14 件硬质试装件。部署用 USB 直连电脑。</p></a><a href="E3D/E3-D.zip" download><small>E3-D　/　KICAD + STL + STEP</small><h2>双口 USB 读板与保护结构 <b>↓</b></h2><p>可编辑工程、指框、背盖、插头护罩和腕托。附三维模型与试装说明。</p></a></div><div style="margin:12px 0 20px"><a class="textLink" href="#minib">在手持与电动夹爪上查看四个试装位置　→</a></div><div class="packages"><a href="KiCad-S2.zip" download><small>01　/　ELECTRICAL</small><h2>软板与腕板工程 <b>↓</b></h2><p>E1、E2 和 E4-A。内含旧 E3-A、E3-B，当前读板请用上方 E3-D 包。</p></a><a href="STEP-S2.zip" download><small>02　/　MECHANICAL</small><h2>腕部与早期指尖 STEP <b>↓</b></h2><p>F1 折回装配、读板和前臂记录器。直出线仅作旧版对照。</p></a></div>
+<div class="title"><div class="eyebrow"><span></span> DESIGN REVIEW　/　JLC 01</div><h1>制板与打印清单</h1><p>双手手持和双臂部署各一对夹爪，四个指尖轮换。以下数量已包括备用电源盒和首件。制板按成品单片计，制造包与贴装表另行交付。</p></div>
+<div class="packages"><a href="#flex"><small>01　/　FLEX</small><h2>E1 与 E2　各 10 片　↗</h2><p>单面 PI，8 针和 24 针分开制板，背面补强，插舌总厚 0.30 ± 0.03 mm。两种板均不贴装。</p></a>
+<a href="#reader"><small>02　/　FR-4</small><h2>E3 与 E4　各 5 片　↗</h2><p>E3-E 双面 28 个贴装位。E4-A 顶面 32 个贴装位，另有底部排母和正面蜂鸣器。首件包含在总数内。</p></a>
+<a href="#finger"><small>03　/　PRINT</small><h2>10 种打印件　共 30 件　↗</h2><p>P1C、P2F、P4F 各 4 件。四种带齿指体各 2 件。P3 腕托 2 件，P5、P6 电源壳各 4 件。先试装单指。</p></a>
+<a href="#minib"><small>04　/　CABLE</small><h2>两组直头数据线　↗</h2><p>手持每指一条短线，部署使用现有长线。每个指尖的母座卧装，通过六根短线接回 J3，插头由护罩和尾套扎带保护。</p></a></div>
 <div class="shelf" id="shelf"></div>
-<div class="check"><h2>验证边界</h2><p>两片 FPC 和两块当前硬板的 KiCad DRC 均无违规。E3-D 与 E4-A 的 ERC 均无违规。E3-D 的仿真固件输出与 E4 解析的 768 个样值一致。本机 UDP 回环与文件的 154 条记录相同。</p><p>E3-D 两路共地，正常使用只接一路。需要实测双口切换、防倒灌、视野遮挡、折弯回弹、锁扣与触点、单指贴合压力、双指 USB 供电、写卡、录音同步和部署延迟。DM-Tac X 的双设备与 ARM64 软件支持尚未确认。</p></div>
+<div class="check"><h2>检查结果与试装范围</h2><p>已核对两片软板的 32 路针序与 186 个感测点。四种板的 DRC 无违规，两块硬板的 ERC 无违规。E3 的两个安装孔和 E4 的四个安装孔与已发出的打印件匹配。贴片前需核对元件方向和实际金面长度。尚未完成实物试插、薄片夹持、齿轮寿命与整臂视野测试。</p></div>
 <div class="row foot"><a href="LICENSE-Specialist.txt">Specialist 模型授权 · MIT ↗</a><a href="#history">历史版本　→</a></div></main>
-<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 为差分接口，E3-B 用 JST 定制 USB 线。E3-C 使用单个 Mini-B 口。当前双口试装版为 E3-D。</p></div>
+<main class="page" id="history" hidden><div class="title"><div class="eyebrow"><span></span> ARCHIVE</div><h1>历史版本</h1><p>保留早期结构与电路用于对照。S1 的旧排线只到座口，E3-A 为差分接口，E3-B 用 JST 定制 USB 线。E3-C 使用单个 Mini-B 口。E3-D 双口和旧软板仅供对照。当前使用 F1-JLC01、E3-E 读板、E3-F 外壳和 E4-A。</p></div>
 <div class="actions"><a href="E3C/E3_3D.html" class="outline">E3-C 直头试装 ↗</a><a href="E3C/E3-C.zip" download class="outline">E3-C 工程包 ↓</a></div><div class="shelf" id="archiveList"></div></main>
-<script src="channels.js"></script><script src="app.js"></script><script src="model.js"></script><script src="hero.js"></script>
+<script src="channels.js"></script><script src="app.js?v=jlc01"></script><script>
+const captions={mount:'UMI · 左指',deploy:'Deploy · 右指',line:'腕侧线弧 · R38',slot:'带齿指体 · 6.2 mm'}
+for(let el of document.querySelectorAll('[data-picture]'))el.onclick=()=>{let id=el.dataset.picture;let img=document.getElementById('preview');img.src='review01/'+id+'.jpg';img.alt=captions[id];document.getElementById('go').href=id==='line'?'#minib':'#finger';document.getElementById('label').textContent=captions[id];for(let f of el.parentNode.children)f.classList.toggle('on',el===f)}
+</script>
 </body></html>
